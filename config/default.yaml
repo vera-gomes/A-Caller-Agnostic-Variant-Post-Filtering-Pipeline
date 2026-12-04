@@ -1,0 +1,49 @@
+# Default analysis configuration for `capf evaluate`, `capf transfer` and
+# `capf external` (chr20 scale). Every value used in the manuscript is set
+# here, so the Methods section and this file must agree.
+random_state: 42
+
+models:
+  # LGB_tuned (randomised hyperparameter search) is available but not in the
+  # default set: in the first full run it did not improve on default LightGBM
+  # (artefact-detection AP difference -0.004 to -0.021) at several times the cost.
+  enabled: [GM, BGM, LR, RF, LGB]
+  mixture: {n_components: 5, max_iter: 500, bgm_max_iter: 1000, weight_concentration_prior: 0.01}
+  LR: {max_iter: 2000}
+  RF: {n_estimators: 300, max_depth: null, min_samples_leaf: 5}
+  LGB: {n_estimators: 300, learning_rate: 0.05, num_leaves: 31, min_child_samples: 20}
+  LGB_tuned: {n_iter: 20}
+
+evaluation:
+  # group_kfold: GroupKFold over chromosomes (genome-wide tables) or over
+  # contiguous blocks of block_bp (single-chromosome tables).
+  # holdout: train on all chromosomes not in test_chroms.
+  split: group_kfold
+  n_splits: 5
+  block_bp: 5000000
+  test_chroms: ["20"]          # used by holdout, transfer and external
+  inner_splits: 3              # inner CV that sets thresholds on training data
+  threshold_source: inner_cv
+  threshold_by: VARTYPE        # separate thresholds for SNPs and indels (as VQSR)
+  sensitivities: [0.90, 0.99, 0.999]
+  audit_sensitivity: 0.99      # operating point of the per-variant audit
+  feature_sets: [native, harmonized, bam, context,
+                 evidence_vcf, agnostic_vcf, agnostic_vcf_rank,
+                 evidence, agnostic, agnostic_rank]
+  transfer_models: [LR, LGB]   # models used in cross-caller transfer
+  n_boot: 1000
+  bootstrap_block_bp: 1000000
+  seed: 123
+  # Pre-specified comparisons, Holm-corrected as one family (A - B).
+  contrasts:
+    - [agnostic/LGB, native/LGB]
+    - [agnostic_vcf/LGB, native/LGB]
+    - [agnostic_rank/LGB, native/LGB]
+    - [agnostic_vcf/LGB, harmonized/LGB]      # contribution of context
+    - [agnostic/LGB, agnostic_vcf/LGB]        # contribution of read-level (BAM) features
+    - [agnostic_vcf_rank/LGB, agnostic_vcf/LGB]  # rank-normalised caller scores
+    - [evidence_vcf/LGB, agnostic_vcf/LGB]    # removing caller scores
+    - [agnostic/LGB, agnostic/RF]
+    - [agnostic/LGB, agnostic/LR]
+    - [agnostic/LGB, agnostic/GM]
+    - [agnostic/LGB, baseline/QUAL]

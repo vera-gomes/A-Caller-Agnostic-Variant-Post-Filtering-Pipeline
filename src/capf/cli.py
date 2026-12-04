@@ -1,0 +1,471 @@
+"""Command-line interface.
+
+    capf build-table   labelled feature table for one caller and sample
+    capf audit-tags    which source supplied each canonical feature, per caller
+    capf evaluate      within-caller evaluation (feature-set ablation, models,
+                       baselines, per-variant audit, paired statistics)
+    capf transfer      cross-caller transfer (train on one caller, test on another)
+    capf external      train on one sample, test on another sample
+    capf annotate-strat  add GIAB stratification columns to existing tables
+    capf figures       publication figures (PDF + PNG + source TSV)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Dict, List
+
+import numpy as np
+import pandas as pd
+import yaml
+
+from . import __version__
+from .audit import audit_table, review_queue, unique_summary
+from .context import ContextAnnotator
+from .evaluation import (
+    baseline_oof,
+    make_splits,
+    precision_at_matched_recall,
+    run_cv,
+    run_transfer,
+    summarize,
+    summarize_transfer,
+)
+from .models import build_models
+from .stats import paired_bootstrap, pairwise_tests, wide_by_model
+from .table import build_table, count_baseline, read_table, save_json, write_table
+
+log = logging.getLogger("capf")
+
+
+def _setup_logging(out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    handlers = [logging.StreamHandler(sys.stderr), logging.FileHandler(out_dir / "capf.log", mode="a")]
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=handlers, force=True)
+
+
+def _load_config(path: str | None) -> Dict:
+    if not path:
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return yaml.safe_load(fh) or {}
+
+
+def _parse_strat(items: List[str] | None) -> Dict[str, str]:
+    out = {}
+    for item in items or []:
+        name, _, path = item.partition("=")
+        if not path:
+            raise SystemExit(f"--strat expects NAME=path.bed, got {item!r}")
+        out[name] = path
+    return out
+
+
+def _save(df: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, sep="\t", index=False, compression="gzip" if path.suffix == ".gz" else None)
+    log.info("wrote %s (%d rows)", path, len(df))
+
+
+# ---------------------------------------------------------------------------
+# build-table
+# ---------------------------------------------------------------------------
+
+
+def cmd_build_table(args) -> None:
+    out = Path(args.out)
+    _setup_logging(out.parent)
+    context = ContextAnnotator(args.reference, _parse_strat(args.strat))
+    bam = None
+    if args.bam:
+        from .bamfeatures import BamAnnotator
+
+        bam = BamAnnotator(args.bam, reference=args.reference)
+    table, audit = build_table(args.calls, args.caller, label_file=args.labels,
+                               regions_bed=args.regions, sample=args.sample,
+                               context=context, bam=bam, chromosomes=args.chromosomes,
+                               fp_ca=args.fp_ca)
+    if args.sample_name:
+        table["SAMPLE"] = args.sample_name
+    write_table(table, out)
+    stem = out.name
+    for suffix in (".gz", ".tsv"):
+        stem = stem[: -len(suffix)] if stem.endswith(suffix) else stem
+    _save(audit, out.parent / f"{stem}.feature_sources.tsv")
+    if args.baseline:
+        save_json(count_baseline(args.baseline, args.chromosomes), out.parent / f"{stem}.missed_by_caller.json")
+
+
+# ---------------------------------------------------------------------------
+# audit-tags
+# ---------------------------------------------------------------------------
+
+
+def feature_availability_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Fraction of calls with a value per caller and feature, aggregating
+    over any number of per-chromosome source tables (by counts, not by
+    averaging fractions)."""
+    n = df.groupby(["caller", "feature", "source"], as_index=False)["n"].sum()
+    total = n.groupby(["caller", "feature"])["n"].transform("sum")
+    n["fraction"] = n["n"] / total
+    return n
+
+
+def cmd_audit_tags(args) -> None:
+    df = feature_availability_table(pd.concat([pd.read_csv(p, sep="\t") for p in args.sources]))
+    avail = (
+        df[df["source"] != "missing"].groupby(["feature", "caller"])["fraction"].sum()
+        .unstack("caller").fillna(0.0).round(3)
+    )
+    main_source = (
+        df[df["source"] != "missing"].sort_values("n", ascending=False)
+        .groupby(["caller", "feature"]).head(1)
+        .pivot(index="feature", columns="caller", values="source")
+    )
+    print("Fraction of records with a value, per canonical feature and caller:\n")
+    print(avail.to_string())
+    print("\nMain source tag:\n")
+    print(main_source.to_string())
+    if args.out:
+        _save(df, Path(args.out))
+
+
+# ---------------------------------------------------------------------------
+# evaluate (within caller)
+# ---------------------------------------------------------------------------
+
+
+def _read_arg(arg: str) -> pd.DataFrame:
+    """One --tables argument = one caller; may be a glob over per-chromosome tables."""
+    import glob
+
+    paths = sorted(glob.glob(arg)) or [arg]
+    return read_table(paths)
+
+
+def _missed(paths: List[str] | None, callers: List[str]) -> Dict:
+    """One --missed argument per caller, in --tables order; globs allowed."""
+    import glob
+
+    from .table import merge_missed
+
+    out = {}
+    for caller, arg in zip(callers, paths or []):
+        dicts = []
+        for path in sorted(glob.glob(arg)) or [arg]:
+            with open(path, encoding="utf-8") as fh:
+                dicts.append(json.load(fh))
+        out[caller] = merge_missed(dicts)
+    return out
+
+
+def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.DataFrame:
+    """Pre-specified paired comparisons across all callers, Holm-corrected
+    as one family (instead of correcting over every possible pair).
+
+    Each contrast is ``[A, B]`` with ``<feature_set>/<model>`` names; the
+    estimate is A - B with its paired block-bootstrap CI and p-value, for
+    every bootstrapped metric.
+    """
+    import glob
+
+    from .stats import holm
+
+    rows = []
+    for f in sorted(glob.glob(str(stats_dir / "*.bootstrap.tsv"))):
+        caller = Path(f).name.split(".")[0]
+        b = pd.read_csv(f, sep="\t")
+        pairs = b[b["MODEL_B"].notna()]
+        for a, c in contrasts:
+            for metric, g in pairs.groupby("METRIC"):
+                r = g[(g["MODEL_A"] == a) & (g["MODEL_B"] == c)]
+                sign = 1
+                if r.empty:
+                    r, sign = g[(g["MODEL_A"] == c) & (g["MODEL_B"] == a)], -1
+                if r.empty:
+                    continue
+                r = r.iloc[0]
+                lo, hi = sorted([sign * r["CI_LO"], sign * r["CI_HI"]])
+                rows.append({"CALLER": caller, "METRIC": metric, "KEEP": r["KEEP"], "A": a, "B": c,
+                             "DIFF": sign * r["ESTIMATE"], "CI_LO": lo, "CI_HI": hi,
+                             "P_BOOT": r["P_BOOT"]})
+    out = pd.DataFrame(rows)
+    if not out.empty:
+        for metric, idx in out.groupby("METRIC").groups.items():
+            out.loc[idx, "P_HOLM"] = holm(out.loc[idx, "P_BOOT"].to_numpy())
+    return out
+
+
+def cmd_evaluate(args) -> None:
+    """Within-caller evaluation, one caller at a time to bound memory."""
+    import gc
+
+    from .table import merge_missed
+
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg = _load_config(args.config)
+    ev = cfg.get("evaluation", {})
+    sens = ev.get("sensitivities", [0.90, 0.99, 0.999])
+    models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
+    feature_sets = args.feature_sets or ev.get("feature_sets", ["native", "harmonized", "agnostic"])
+    keep_main = f"KEEP_{ev.get('audit_sensitivity', 0.99):g}"
+    n_boot = ev.get("n_boot", 1000)
+    block = ev.get("bootstrap_block_bp", 1_000_000)
+    seed = ev.get("seed", 123)
+
+    metrics = []
+    for i, arg in enumerate(args.tables):
+        table = _read_arg(arg)
+        caller = str(table["CALLER"].iloc[0])
+        missed = _missed([args.missed[i]], [caller]) if args.missed else {}
+        log.info("evaluating %s: %d labelled calls", caller, len(table))
+        splits = make_splits(table, ev.get("split", "group_kfold"), ev.get("n_splits", 5),
+                             ev.get("test_chroms"), ev.get("block_bp", 5_000_000))
+        frames = []
+        for fs in feature_sets:
+            try:
+                oof, thr = run_cv(table, models, fs, splits, sens,
+                                  ev.get("threshold_source", "inner_cv"), ev.get("inner_splits", 3),
+                                  ev.get("block_bp", 5_000_000), cfg.get("random_state", 42),
+                                  ev.get("max_train_rows"), ev.get("threshold_by"))
+            except ValueError as err:
+                log.warning("%s / %s skipped: %s", caller, fs, err)
+                continue
+            frames.append(oof)
+            _save(thr, out / "thresholds" / f"{caller}.{fs}.tsv")
+        frames.append(baseline_oof(table, splits, sens, ev.get("threshold_by")))
+        del table
+        gc.collect()
+        oof = pd.concat(frames, ignore_index=True)
+        del frames
+        _save(oof, out / "oof" / f"{caller}.tsv.gz")
+
+        strata = ["VARTYPE"] + sorted(c for c in oof.columns if c.startswith("STRAT_"))
+        metrics.append(summarize(oof, missed, strata))
+        _save(precision_at_matched_recall(oof, "HARD_FILTER", caller),
+              out / "matched" / f"{caller}.vs_hard_filter.tsv")
+        scored = oof[~oof["MODEL"].isin(["CALLER_FILTER", "HARD_FILTER"])]
+        wide = wide_by_model(scored, caller)
+        _save(pairwise_tests(wide, keep_main), out / "stats" / f"{caller}.pairwise_tests.tsv")
+        boot = [paired_bootstrap(wide, "ARTEFACT_AP", None, n_boot, block, seed),
+                paired_bootstrap(wide, "PRECISION", keep_main, n_boot, block, seed)]
+        _save(pd.concat(boot), out / "stats" / f"{caller}.bootstrap.tsv")
+        audit = audit_table(scored, keep_main)
+        _save(audit, out / "audit" / f"{caller}.per_variant.tsv.gz")
+        _save(unique_summary(audit), out / "audit" / f"{caller}.unique_summary.tsv")
+        _save(review_queue(audit), out / "audit" / f"{caller}.review_queue.tsv")
+        del oof, scored, wide, audit
+        gc.collect()
+
+    _save(pd.concat(metrics, ignore_index=True), out / "metrics.tsv")
+    contrasts = ev.get("contrasts")
+    if contrasts:
+        _save(prespecified_contrasts(out / "stats", contrasts), out / "stats" / "contrasts.tsv")
+    with open(out / "run_info.json", "w", encoding="utf-8") as fh:
+        json.dump({"capf_version": __version__, "config": cfg, "tables": args.tables,
+                   "feature_sets": feature_sets}, fh, indent=2, default=str)
+
+
+# ---------------------------------------------------------------------------
+# transfer and external validation
+# ---------------------------------------------------------------------------
+
+
+def cmd_transfer(args) -> None:
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg = _load_config(args.config)
+    ev = cfg.get("evaluation", {})
+    models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
+    if ev.get("transfer_models"):
+        models = {k: v for k, v in models.items() if k in ev["transfer_models"]}
+    test_chroms = args.test_chroms or ev.get("test_chroms")
+    if not test_chroms:
+        raise SystemExit("transfer needs --test-chroms (chromosomes held out from training)")
+    from .evaluation import in_regions, subsample_train
+
+    tables = {}
+    for arg in args.tables:
+        t = _read_arg(arg)
+        # Keep every held-out call but only a training subsample, so that
+        # genome-wide tables of all callers fit in memory together.
+        is_test = in_regions(t, test_chroms)
+        train_idx = np.flatnonzero(~is_test)
+        keep_train = subsample_train(train_idx, t["LABEL"].to_numpy().astype(int),
+                                     ev.get("max_train_rows"), cfg.get("random_state", 42))
+        keep = np.sort(np.concatenate([keep_train, np.flatnonzero(is_test)]))
+        tables[str(t["CALLER"].iloc[0])] = t.iloc[keep].reset_index(drop=True)
+        del t
+    frames = []
+    for fs in args.feature_sets or ["harmonized", "agnostic"]:
+        frames.append(run_transfer(tables, models, test_chroms, fs, ev.get("sensitivities", [0.9, 0.99, 0.999]),
+                                   ev.get("inner_splits", 3), ev.get("block_bp", 5_000_000),
+                                   cfg.get("random_state", 42), ev.get("max_train_rows"),
+                                   ev.get("threshold_by")))
+    pred = pd.concat(frames, ignore_index=True)
+    _save(pred, out / "transfer_predictions.tsv.gz")
+    _save(summarize_transfer(pred), out / "transfer_metrics.tsv")
+
+
+def cmd_external(args) -> None:
+    """Train on every table of the training sample, test on the other sample.
+
+    Same caller on both sides; thresholds from inner CV on the training
+    sample only. No chromosome restriction is needed because the samples are
+    different individuals, but ``--test-chroms`` can be used to also exclude
+    the test chromosomes from training (strictest setting).
+    """
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg = _load_config(args.config)
+    ev = cfg.get("evaluation", {})
+    models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
+    train = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.train)}
+    test = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.test)}
+    from .evaluation import ID_COLS, decide, genomic_groups, inner_scores
+    from .models import feature_columns, fit_model, score
+
+    frames = []
+    for caller in sorted(set(train) & set(test)):
+        tr, te = train[caller], test[caller]
+        from .evaluation import subsample_train
+
+        keep = subsample_train(np.arange(len(tr)), tr["LABEL"].to_numpy().astype(int),
+                               ev.get("max_train_rows"), cfg.get("random_state", 42))
+        tr = tr.iloc[keep].reset_index(drop=True)
+        if args.test_chroms:
+            from .evaluation import in_regions
+
+            tr = tr[~in_regions(tr, args.test_chroms)].reset_index(drop=True)
+            te = te[in_regions(te, args.test_chroms)].reset_index(drop=True)
+        for fs in args.feature_sets or ["native", "agnostic"]:
+            cols = [c for c in feature_columns(tr, fs) if c in te.columns]
+            y = tr["LABEL"].to_numpy().astype(int)
+            groups = genomic_groups(tr, ev.get("inner_splits", 3), ev.get("block_bp", 5_000_000))
+            for name, model in models.items():
+                fitted = fit_model(model, tr[cols], y, groups)
+                ref = inner_scores(model, tr[cols], y, groups, ev.get("inner_splits", 3), fitted=fitted)
+                s = score(fitted, te[cols])
+                frame = te[ID_COLS].copy()
+                frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
+                frame["MODEL"], frame["FEATURE_SET"], frame["SCORE"] = name, fs, s
+                for sv in ev.get("sensitivities", [0.9, 0.99, 0.999]):
+                    frame[f"KEEP_{sv:g}"], _ = decide(
+                        y, ref, tr["VARTYPE"].astype(str).to_numpy(), s,
+                        te["VARTYPE"].astype(str).to_numpy(), sv, ev.get("threshold_by"))
+                frames.append(frame)
+    pred = pd.concat(frames, ignore_index=True)
+    _save(pred, out / "external_predictions.tsv.gz")
+    _save(summarize_transfer(pred), out / "external_metrics.tsv")
+
+
+def cmd_annotate_strat(args) -> None:
+    """Add (or replace) GIAB stratification columns in existing tables,
+    without rebuilding them from the VCF and BAM."""
+    from .context import IntervalSet, normalize_chrom
+    from .table import read_table, write_table
+
+    strat = _parse_strat(args.strat)
+    sets = {name: IntervalSet.from_bed(path) for name, path in strat.items()}
+    for path in args.tables:
+        t = read_table(path)
+        t = t.drop(columns=[c for c in t.columns if c.startswith("STRAT_")])
+        chroms = t["CHROM"].astype(str).to_numpy()
+        pos0 = t["POS"].to_numpy() - 1
+        span = np.maximum(t["REF"].astype(str).str.len().to_numpy(), 1)
+        for name, iv in sets.items():
+            t[f"STRAT_{name}"] = np.fromiter(
+                (iv.overlaps(c, p, p + l) for c, p, l in zip(chroms, pos0, span)), dtype=bool, count=len(t)
+            ).astype("float32")
+            log.info("%s: STRAT_%s covers %.1f%% of calls", path, name, 100 * t[f"STRAT_{name}"].mean())
+        write_table(t, path)
+
+
+def cmd_figures(args) -> None:
+    from .report import make_all
+
+    make_all(Path(args.out), args.eval, args.transfer, args.external, args.sources)
+
+
+# ---------------------------------------------------------------------------
+
+
+def main(argv: List[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="capf", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--version", action="version", version=f"capf {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    b = sub.add_parser("build-table", help="labelled feature table for one caller")
+    b.add_argument("--calls", required=True, help="vcfeval-annotated calls.vcf.gz, or raw calls with --labels")
+    b.add_argument("--caller", required=True)
+    b.add_argument("--labels", help="TSV with CHROM POS REF ALT LABEL (any benchmarking engine)")
+    b.add_argument("--baseline", help="vcfeval baseline.vcf.gz, to count variants the caller missed")
+    b.add_argument("--regions", help="BED restricting the table (e.g. benchmark regions)")
+    b.add_argument("--reference", help="indexed reference FASTA, for context features")
+    b.add_argument("--bam", help="BAM/CRAM, for read-level features")
+    b.add_argument("--strat", action="append", help="stratification NAME=file.bed (repeatable)")
+    b.add_argument("--sample", help="sample column in the VCF (default: first)")
+    b.add_argument("--sample-name", help="sample label stored in the table (e.g. HG002)")
+    b.add_argument("--chromosomes", nargs="+")
+    b.add_argument("--fp-ca", choices=["negative", "skip"], default="negative",
+                   help="vcfeval FP_CA calls (right allele, wrong genotype): label as false (default) or drop")
+    b.add_argument("--out", required=True)
+    b.set_defaults(func=cmd_build_table)
+
+    a = sub.add_parser("audit-tags", help="feature availability per caller")
+    a.add_argument("sources", nargs="+", help="*.feature_sources.tsv files from build-table")
+    a.add_argument("--out")
+    a.set_defaults(func=cmd_audit_tags)
+
+    e = sub.add_parser("evaluate", help="within-caller evaluation")
+    e.add_argument("--tables", nargs="+", required=True)
+    e.add_argument("--missed", nargs="+", help="*.missed_by_caller.json, same order as --tables")
+    e.add_argument("--feature-sets", nargs="+")
+    e.add_argument("--config")
+    e.add_argument("--out", required=True)
+    e.set_defaults(func=cmd_evaluate)
+
+    t = sub.add_parser("transfer", help="cross-caller transfer")
+    t.add_argument("--tables", nargs="+", required=True)
+    t.add_argument("--test-chroms", nargs="+",
+                   help="held-out chromosomes or ranges, e.g. 20 or 20:32000000-")
+    t.add_argument("--feature-sets", nargs="+")
+    t.add_argument("--config")
+    t.add_argument("--out", required=True)
+    t.set_defaults(func=cmd_transfer)
+
+    x = sub.add_parser("external", help="train on one sample, test on another")
+    x.add_argument("--train", nargs="+", required=True, help="tables of the training sample")
+    x.add_argument("--test", nargs="+", required=True, help="tables of the test sample")
+    x.add_argument("--test-chroms", nargs="+")
+    x.add_argument("--feature-sets", nargs="+")
+    x.add_argument("--config")
+    x.add_argument("--out", required=True)
+    x.set_defaults(func=cmd_external)
+
+    s_ = sub.add_parser("annotate-strat", help="add stratification columns to existing tables")
+    s_.add_argument("--tables", nargs="+", required=True)
+    s_.add_argument("--strat", action="append", required=True, help="NAME=file.bed (repeatable)")
+    s_.set_defaults(func=cmd_annotate_strat)
+
+    f = sub.add_parser("figures", help="publication figures")
+    f.add_argument("--eval", help="output directory of `capf evaluate`")
+    f.add_argument("--transfer", help="output directory of `capf transfer`")
+    f.add_argument("--external", help="output directory of `capf external`")
+    f.add_argument("--sources", nargs="+", help="*.feature_sources.tsv from build-table")
+    f.add_argument("--out", required=True)
+    f.set_defaults(func=cmd_figures)
+
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

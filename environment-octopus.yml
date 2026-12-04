@@ -1,0 +1,7 @@
+# Separate environment for Octopus (old pinned dependencies).
+# mamba env create -f environment-octopus.yml
+# export OCTOPUS="conda run --no-capture-output -n octopus octopus"
+name: octopus
+channels: [conda-forge, bioconda]
+dependencies:
+  - octopus=0.7.4

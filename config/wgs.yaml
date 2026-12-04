@@ -1,0 +1,36 @@
+# Genome-wide configuration (NA12878 whole-genome call sets, VCF-only
+# features). Lighter than default.yaml so that it runs on a single 8-core,
+# 15 GB machine: the tuned LightGBM and the random forest are left out (both
+# are evaluated at chr20 scale), and models are trained on a stratified
+# subsample of the training chromosomes. Every call on the held-out
+# chromosomes is scored.
+random_state: 42
+
+models:
+  enabled: [GM, LR, LGB]
+  mixture: {n_components: 5, max_iter: 500}
+  LR: {max_iter: 2000}
+  LGB: {n_estimators: 300, learning_rate: 0.05, num_leaves: 63, min_child_samples: 50}
+
+evaluation:
+  split: holdout
+  test_chroms: ["20", "21", "22"]   # train on chr1-19, test on chr20-22
+  max_train_rows: 1500000           # stratified subsample of chr1-19 calls
+  inner_splits: 3                   # inner CV (by chromosome) for thresholds
+  threshold_source: inner_cv
+  threshold_by: VARTYPE
+  sensitivities: [0.90, 0.99, 0.999]
+  audit_sensitivity: 0.99
+  feature_sets: [native, harmonized, context, evidence_vcf, agnostic_vcf, agnostic_vcf_rank]
+  n_boot: 200
+  bootstrap_block_bp: 1000000
+  seed: 123
+  contrasts:
+    - [agnostic_vcf/LGB, native/LGB]
+    - [agnostic_vcf_rank/LGB, native/LGB]
+    - [agnostic_vcf/LGB, harmonized/LGB]
+    - [agnostic_vcf_rank/LGB, agnostic_vcf/LGB]
+    - [evidence_vcf/LGB, agnostic_vcf/LGB]
+    - [agnostic_vcf/LGB, agnostic_vcf/LR]
+    - [agnostic_vcf/LGB, agnostic_vcf/GM]
+    - [agnostic_vcf/LGB, baseline/QUAL]

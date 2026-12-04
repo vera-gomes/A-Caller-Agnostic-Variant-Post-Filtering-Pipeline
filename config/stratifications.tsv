@@ -1,0 +1,6 @@
+name	file
+# Example (fill with the GIAB GRCh38 stratification file names you download):
+# LOWMAP	GRCh38_lowmappabilityall.bed.gz
+# SEGDUP	GRCh38_segdups.bed.gz
+# HOMOPOL	GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz
+# TANDEM	GRCh38_AllTandemRepeats.bed.gz

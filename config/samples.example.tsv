@@ -1,0 +1,4 @@
+sample	bam_url	fraction	truth_vcf	truth_bed
+HG001	ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/NA12878/NIST_NA12878_HG001_HiSeq_300x/NHGRI_Illumina300X_novoalign_bams/HG001.GRCh38_full_plus_hs38d1_analysis_set_minus_alts.300x.bam	0.15	PATH/TO/HG001_GRCh38_v4.2.1_benchmark.vcf.gz	PATH/TO/HG001_GRCh38_v4.2.1_benchmark.bed
+HG002	ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/AshkenazimTrio/HG002_NA24385_son/NIST_HiSeq_HG002_Homogeneity-10953946/NHGRI_Illumina300X_AJtrio_novoalign_bams/HG002.GRCh38.300x.bam	0.15	PATH/TO/HG002_GRCh38_v4.2.1_benchmark.vcf.gz	PATH/TO/HG002_GRCh38_v4.2.1_benchmark.bed
+HG005	ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/ChineseTrio/HG005_NA24631_son/HG005_NA24631_son_HiSeq_300x/NHGRI_Illumina300X_Chinesetrio_novoalign_bams/HG005.GRCh38_full_plus_hs38d1_analysis_set_minus_alts.300x.bam	0.15	PATH/TO/HG005_GRCh38_v4.2.1_benchmark.vcf.gz	PATH/TO/HG005_GRCh38_v4.2.1_benchmark.bed

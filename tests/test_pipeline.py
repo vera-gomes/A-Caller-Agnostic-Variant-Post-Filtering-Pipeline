@@ -1,0 +1,159 @@
+"""End-to-end checks on synthetic data, including leakage controls."""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from capf.context import ContextAnnotator
+from capf.evaluation import baseline_oof, make_splits, run_cv, run_transfer, summarize
+from capf.models import build_models, feature_columns
+from capf.table import build_table, count_baseline
+
+from simulate import write_dataset
+
+FAST = {"enabled": ["LR", "LGB", "GM"], "LGB": {"n_estimators": 50}}
+
+
+@pytest.fixture(scope="module")
+def data(tmp_path_factory):
+    out = tmp_path_factory.mktemp("sim")
+    info = write_dataset(Path(out), n_true=600, n_false=400)
+    ctx = ContextAnnotator(info["reference"], {"HOMOPOL": info["strat"]})
+    tables = {}
+    for caller, paths in info["callsets"].items():
+        tables[caller], _ = build_table(paths["calls"], caller, context=ctx)
+    return info, tables
+
+
+def test_tables_are_labelled_and_exclude_out_records(data):
+    info, tables = data
+    for caller, t in tables.items():
+        assert set(t["LABEL"].unique()) == {0, 1}
+        assert t["VARIANT_ID"].is_unique
+        calls = set(t["ENGINE_CALL"].astype(str))
+        assert "OUT" not in calls and "FP_CA" in calls
+        assert (t.loc[t["ENGINE_CALL"].astype(str) == "FP_CA", "LABEL"] == 0).all()
+
+
+def test_baseline_counts_missed(data):
+    info, _ = data
+    for caller, paths in info["callsets"].items():
+        from capf.table import missed_count
+
+        counts = count_baseline(paths["baseline"])
+        assert missed_count(counts, counts["BY_CHROM"].keys()) == paths["missed"]
+        one = count_baseline(paths["baseline"], ["chr20"])
+        assert set(one["BY_CHROM"]) <= {"20"}
+
+
+def test_agnostic_feature_set_is_identical_across_callers(data):
+    _, tables = data
+    sets = [set(feature_columns(t, "agnostic")) for t in tables.values()]
+    native = [set(feature_columns(t, "native")) for t in tables.values()]
+    assert len(set.intersection(*sets)) >= 10
+    # The native annotation spaces share almost nothing (here only depth),
+    # which is the limitation the harmonised layer removes.
+    assert set.intersection(*native) <= {"N_I_DP", "N_F_DP"}
+
+
+def test_group_splits_never_share_a_chromosome(data):
+    _, tables = data
+    t = tables["gatk"]
+    for train, test, _ in make_splits(t, "group_kfold", 3):
+        assert not set(t["CHROM"].iloc[train]) & set(t["CHROM"].iloc[test])
+
+
+def test_cv_produces_one_out_of_fold_prediction_per_variant(data):
+    _, tables = data
+    t = tables["freebayes"]
+    splits = make_splits(t, "group_kfold", 3)
+    oof, thr = run_cv(t, build_models(FAST), "agnostic", splits, (0.9, 0.99), inner_splits=2)
+    counts = oof.groupby("MODEL")["VARIANT_ID"].nunique()
+    assert (counts == len(t)).all()
+    assert oof.groupby(["MODEL", "VARIANT_ID"]).size().max() == 1
+    metrics = summarize(oof)
+    lr = metrics[(metrics.MODEL == "LR") & (metrics.STRATUM == "ALL") & (metrics.TARGET_SENSITIVITY == 0.9)]
+    assert lr["ROC_AUC"].iloc[0] > 0.7
+    # Thresholds learned on training data give approximately the target recall.
+    assert 0.8 < lr["FILTER_RECALL"].iloc[0] <= 1.0
+
+
+def test_shuffled_labels_give_chance_performance(data):
+    """Guard against leakage: with permuted labels there is nothing to learn."""
+    _, tables = data
+    t = tables["gatk"].copy()
+    t["LABEL"] = np.random.default_rng(0).permutation(t["LABEL"].to_numpy())
+    oof, _ = run_cv(t, build_models({"enabled": ["LR", "LGB"], "LGB": {"n_estimators": 50}}),
+                    "agnostic", make_splits(t, "group_kfold", 3), (0.9,), inner_splits=2)
+    m = summarize(oof)
+    auc = m[(m.STRATUM == "ALL")]["ROC_AUC"]
+    assert (auc.between(0.38, 0.62)).all(), auc.tolist()
+
+
+def test_baselines_and_transfer_run(data):
+    _, tables = data
+    t = tables["bcftools"]
+    b = baseline_oof(t, make_splits(t, "group_kfold", 3), (0.99,))
+    assert set(b["MODEL"]) == {"QUAL", "CALLER_FILTER", "HARD_FILTER"}
+    pred = run_transfer(tables, build_models({"enabled": ["LR"]}), ["chr20", "chr5"], "agnostic",
+                        (0.99,), inner_splits=2)
+    assert set(pred["TRAIN_ON"]) >= {"gatk", "ALL_BUT_gatk"}
+    assert set(pred["CHROM"].unique()) <= {"20", "5"}
+
+
+def test_subsampling_keeps_class_balance_and_never_touches_test(data):
+    from capf.evaluation import subsample_train
+
+    _, tables = data
+    t = tables["gatk"]
+    y = t["LABEL"].to_numpy().astype(int)
+    idx = np.arange(len(t))
+    sub = subsample_train(idx, y, 300, seed=1)
+    assert len(sub) == pytest.approx(300, abs=2)
+    assert abs(y[sub].mean() - y.mean()) < 0.02
+    oof, _ = run_cv(t, build_models({"enabled": ["LR"]}), "agnostic",
+                    make_splits(t, "group_kfold", 3), (0.9,), inner_splits=2, max_train_rows=300)
+    assert oof["VARIANT_ID"].nunique() == len(t)
+
+
+def test_per_chromosome_tables_concatenate(data, tmp_path):
+    from capf.table import read_table, write_table
+
+    _, tables = data
+    t = tables["freebayes"]
+    for chrom, g in t.groupby("CHROM", observed=True):
+        write_table(g, tmp_path / f"fb.{chrom}.tsv.gz")
+    back = read_table(sorted(tmp_path.glob("fb.*.tsv.gz")))
+    assert len(back) == len(t)
+    assert back["LABEL"].sum() == t["LABEL"].sum()
+
+
+def test_rank_and_evidence_sets_and_per_type_thresholds(data):
+    _, tables = data
+    t = tables["bcftools"]
+    assert {"QUAL_RANK", "GQ_RANK"} <= set(t.columns)
+    assert t["QUAL_RANK"].between(0, 1).all()
+    ev = feature_columns(t, "evidence_vcf")
+    assert "QUAL" not in ev and "GQ" not in ev and "VAF" in ev
+    rk = feature_columns(t, "agnostic_vcf_rank")
+    assert "QUAL_RANK" in rk and "QUAL" not in rk
+    oof, thr = run_cv(t, build_models({"enabled": ["LR"]}), "agnostic_vcf_rank",
+                      make_splits(t, "group_kfold", 3), (0.95,), inner_splits=2, threshold_by="VARTYPE")
+    assert set(thr["GROUP"]) >= {"SNP"}
+    m = summarize(oof)
+    snp = m[(m.STRATUM == "VARTYPE") & (m.LEVEL == "SNP")]["FILTER_RECALL"].iloc[0]
+    assert snp > 0.85
+
+
+def test_annotate_strat_cli(data, tmp_path):
+    from capf.cli import main
+    from capf.table import read_table, write_table
+
+    info, tables = data
+    path = tmp_path / "g.tsv.gz"
+    write_table(tables["gatk"].drop(columns=[c for c in tables["gatk"].columns if c.startswith("STRAT_")]), path)
+    main(["annotate-strat", "--tables", str(path), "--strat", f"HP={info['strat']}"])
+    t = read_table(path)
+    assert "STRAT_HP" in t.columns and 0 < t["STRAT_HP"].mean() < 1

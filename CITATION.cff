@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "capf: caller-agnostic post-filtering of germline small-variant calls"
+version: 2.0.0.dev0
+license: MIT
+repository-code: "https://github.com/vera-gomes/A-Caller-Agnostic-Variant-Post-Filtering-Pipeline"
+authors:
+  - family-names: Pinto
+    given-names: Vera
+    affiliation: "CEAUL and DCM, Faculdade de Ciências, Universidade de Lisboa"
+  - family-names: Sousa
+    given-names: Lisete
+    affiliation: "CEAUL and DCM, Faculdade de Ciências, Universidade de Lisboa"
+  - family-names: Silva
+    given-names: Carina
+    affiliation: "CEAUL, Universidade de Lisboa; Escola Superior de Saúde de Lisboa, Instituto Politécnico de Lisboa"

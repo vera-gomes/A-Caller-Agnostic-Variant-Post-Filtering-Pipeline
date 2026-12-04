@@ -1,0 +1,25 @@
+# Octopus is not included: its bioconda builds pin old icu/htslib versions
+# that conflict with this environment. Install it separately with
+# environment-octopus.yml and point OCTOPUS at it (see README).
+name: capf
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - lightgbm
+  - pysam
+  - pyyaml
+  - matplotlib
+  - pytest
+  - samtools>=1.17
+  - bcftools>=1.17
+  - htslib>=1.17
+  - gatk4
+  - freebayes
+  - rtg-tools
+  - pip
+  - pip:
+      - -e .

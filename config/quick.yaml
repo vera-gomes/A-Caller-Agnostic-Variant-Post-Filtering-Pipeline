@@ -1,0 +1,5 @@
+random_state: 42
+models: {enabled: [LR, LGB]}
+evaluation: {split: group_kfold, n_splits: 5, block_bp: 5000000, inner_splits: 3,
+  sensitivities: [0.90, 0.99, 0.999], audit_sensitivity: 0.99,
+  feature_sets: [native, agnostic], n_boot: 200, bootstrap_block_bp: 1000000, seed: 123}
