@@ -35,6 +35,7 @@ CALLERS=${CALLERS:-"gatk freebayes bcftools octopus"}
 STEPS=${STEPS:-"norm label tables analysis"}
 CONFIG=${CONFIG:-config/wgs.yaml}
 CHROMS=${CHROMS:-$(seq 1 22 | sed 's/^/chr/')}
+AUTOSOMES=$(echo $CHROMS | tr ' ' ',')
 
 mkdir -p "$OUT"/{norm,vcfeval,tables,analysis,logs}
 exec > >(tee -a "$OUT/logs/run_wgs.log") 2>&1
@@ -55,7 +56,11 @@ if has_step norm; then
   echo -e "\n### WGS 1. Normalisation" >> "$NOTEBOOK"
   for c in $CALLERS; do
     [[ -s "$OUT/norm/$c.vcf.gz.tbi" ]] && { nb_note "$c already normalised"; continue; }
-    run bash -c "bcftools norm -f '$REF' -m -any --check-ref s --threads $THREADS '$WGS_DIR/NA12878.wgs.$c.vcf.gz' -Ou | bcftools sort -m 4G -T '$OUT/norm/tmp_$c' -Oz -o '$OUT/norm/$c.vcf.gz'"
+    # Keep chr1-22 only: the benchmark covers chr1-22, and some call sets
+    # contain records on alternate or decoy contigs (e.g. KN707631.1) that
+    # are absent from the no-alt reference, which makes bcftools norm fail.
+    rm -f "$OUT/norm/$c.vcf.gz" "$OUT/norm/$c.vcf.gz.tbi"
+    run bash -c "set -o pipefail; bcftools view -t '$AUTOSOMES' '$WGS_DIR/NA12878.wgs.$c.vcf.gz' -Ou | bcftools norm -f '$REF' -m -any --check-ref s --threads $THREADS -Ou | bcftools sort -m 4G -T '$OUT/norm/tmp_$c' -Oz -o '$OUT/norm/$c.vcf.gz'"
     run tabix -f -p vcf "$OUT/norm/$c.vcf.gz"
     nb_kv "$c normalised records" "$(bcftools index -n "$OUT/norm/$c.vcf.gz")"
   done
