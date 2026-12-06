@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from capf.context import ContextAnnotator
-from capf.evaluation import baseline_oof, make_splits, run_cv, run_transfer, summarize
+from capf.evaluation import baseline_oof, make_splits, run_cv, run_transfer, summarize, summarize_transfer
 from capf.models import build_models, feature_columns
 from capf.table import build_table, count_baseline
 
@@ -157,3 +157,17 @@ def test_annotate_strat_cli(data, tmp_path):
     main(["annotate-strat", "--tables", str(path), "--strat", f"HP={info['strat']}"])
     t = read_table(path)
     assert "STRAT_HP" in t.columns and 0 < t["STRAT_HP"].mean() < 1
+
+
+def test_transfer_metrics_from_file(data, tmp_path):
+    from capf.cli import main
+
+    _, tables = data
+    pred = run_transfer(tables, build_models({"enabled": ["LR"]}), ["chr20"], "agnostic", (0.99,), inner_splits=2)
+    path = tmp_path / "transfer_predictions.tsv.gz"
+    pred.to_csv(path, sep="\t", index=False)
+    main(["transfer-metrics", "--predictions", str(path), "--out", str(tmp_path / "m.tsv")])
+    m = pd.read_csv(tmp_path / "m.tsv", sep="\t")
+    direct = summarize_transfer(pred)
+    assert len(m) == len(direct)
+    assert np.allclose(m["ARTEFACT_AP"].to_numpy(), direct["ARTEFACT_AP"].to_numpy(), atol=1e-6)

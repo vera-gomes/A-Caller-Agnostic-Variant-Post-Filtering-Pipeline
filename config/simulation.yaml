@@ -1,0 +1,15 @@
+# Simulation study (capf simulate). See src/capf/simulation.py for the
+# data-generating model and the proposition it tests.
+seed: 2026
+n: 10000                      # candidates per caller (source and target)
+replicates: 100               # per scenario; Monte Carlo SE reported
+gamma: 1.0                    # weight of caller-only information in S*
+false_fraction_source: 0.02
+sensitivity: 0.99             # target sensitivity of the transferred threshold
+models:
+  enabled: [LR, LGB]
+  LGB: {n_estimators: 200, learning_rate: 0.05, num_leaves: 31, min_child_samples: 20}
+grid:
+  calibration: [none, scale, power, log, noisy]   # target score h_t(S*); noisy breaks monotonicity
+  false_fraction_target: [0.02, 0.05, 0.10]       # composition shift
+  availability: [full, partial]                   # partial: no strand or position bias reported

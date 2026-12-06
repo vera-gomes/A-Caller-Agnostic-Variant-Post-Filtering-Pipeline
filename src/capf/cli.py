@@ -7,6 +7,7 @@
     capf transfer      cross-caller transfer (train on one caller, test on another)
     capf external      train on one sample, test on another sample
     capf annotate-strat  add GIAB stratification columns to existing tables
+    capf simulate      simulation study of cross-caller transfer
     capf figures       publication figures (PDF + PNG + source TSV)
 """
 
@@ -174,6 +175,8 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
     """
     import glob
 
+    from scipy.stats import norm
+
     from .stats import holm
 
     rows = []
@@ -191,13 +194,18 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
                     continue
                 r = r.iloc[0]
                 lo, hi = sorted([sign * r["CI_LO"], sign * r["CI_HI"]])
+                # Normal-approximation p-value from the bootstrap SE (taken
+                # from the percentile CI). The percentile p-value has a
+                # resolution of 1/(n_boot+1), too coarse for a Holm family.
+                se = (hi - lo) / (2 * 1.959964)
+                p_norm = float(2 * norm.sf(abs(sign * r["ESTIMATE"]) / se)) if se > 0 else float("nan")
                 rows.append({"CALLER": caller, "METRIC": metric, "KEEP": r["KEEP"], "A": a, "B": c,
-                             "DIFF": sign * r["ESTIMATE"], "CI_LO": lo, "CI_HI": hi,
-                             "P_BOOT": r["P_BOOT"]})
+                             "DIFF": sign * r["ESTIMATE"], "CI_LO": lo, "CI_HI": hi, "SE_BOOT": se,
+                             "P_BOOT": r["P_BOOT"], "P_NORMAL": p_norm})
     out = pd.DataFrame(rows)
     if not out.empty:
         for metric, idx in out.groupby("METRIC").groups.items():
-            out.loc[idx, "P_HOLM"] = holm(out.loc[idx, "P_BOOT"].to_numpy())
+            out.loc[idx, "P_HOLM"] = holm(out.loc[idx, "P_NORMAL"].to_numpy())
     return out
 
 
@@ -309,7 +317,14 @@ def cmd_transfer(args) -> None:
                                    cfg.get("random_state", 42), ev.get("max_train_rows"),
                                    ev.get("threshold_by")))
     pred = pd.concat(frames, ignore_index=True)
+    del frames
     _save(pred, out / "transfer_predictions.tsv.gz")
+    # Summarise from compact columns only: on genome-wide data the full
+    # table with string identifiers does not fit in memory twice.
+    from .evaluation import PRED_DTYPES
+
+    keep = [c for c in pred.columns if c in PRED_DTYPES or c.startswith("KEEP_")]
+    pred = pred[keep].astype({c: PRED_DTYPES[c] for c in keep if c in PRED_DTYPES})
     _save(summarize_transfer(pred), out / "transfer_metrics.tsv")
 
 
@@ -365,6 +380,22 @@ def cmd_external(args) -> None:
     _save(summarize_transfer(pred), out / "external_metrics.tsv")
 
 
+def cmd_transfer_metrics(args) -> None:
+    """Metrics from an existing transfer or external prediction table."""
+    from .evaluation import read_predictions
+
+    out = Path(args.out)
+    _setup_logging(out.parent)
+    _save(summarize_transfer(read_predictions(args.predictions)), out)
+
+
+def cmd_contrasts(args) -> None:
+    """Recompute pre-specified contrasts from existing bootstrap tables."""
+    cfg = _load_config(args.config)
+    stats = Path(args.eval) / "stats"
+    _save(prespecified_contrasts(stats, cfg["evaluation"]["contrasts"]), stats / "contrasts.tsv")
+
+
 def cmd_annotate_strat(args) -> None:
     """Add (or replace) GIAB stratification columns in existing tables,
     without rebuilding them from the VCF and BAM."""
@@ -385,6 +416,24 @@ def cmd_annotate_strat(args) -> None:
             ).astype("float32")
             log.info("%s: STRAT_%s covers %.1f%% of calls", path, name, 100 * t[f"STRAT_{name}"].mean())
         write_table(t, path)
+
+
+def cmd_simulate(args) -> None:
+    from .simulation import run_study, summarise
+
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg = _load_config(args.config)
+    if args.replicates:
+        cfg["replicates"] = args.replicates
+    res = run_study(cfg, n_jobs=args.jobs)
+    _save(res, out / "simulation_replicates.tsv.gz")
+    _save(summarise(res), out / "simulation_summary.tsv")
+    from .report import simulation as fig_sim
+
+    fig_sim(summarise(res), out / "figures")
+    with open(out / "run_info.json", "w", encoding="utf-8") as fh:
+        json.dump({"capf_version": __version__, "config": cfg}, fh, indent=2, default=str)
 
 
 def cmd_figures(args) -> None:
@@ -450,10 +499,27 @@ def main(argv: List[str] | None = None) -> None:
     x.add_argument("--out", required=True)
     x.set_defaults(func=cmd_external)
 
+    tm = sub.add_parser("transfer-metrics", help="metrics from an existing prediction table")
+    tm.add_argument("--predictions", required=True, help="transfer_predictions.tsv.gz or external_predictions.tsv.gz")
+    tm.add_argument("--out", required=True, help="output TSV, e.g. .../transfer_metrics.tsv")
+    tm.set_defaults(func=cmd_transfer_metrics)
+
+    k = sub.add_parser("contrasts", help="recompute pre-specified contrasts from bootstrap tables")
+    k.add_argument("--eval", required=True, help="output directory of `capf evaluate`")
+    k.add_argument("--config", default="config/default.yaml")
+    k.set_defaults(func=cmd_contrasts)
+
     s_ = sub.add_parser("annotate-strat", help="add stratification columns to existing tables")
     s_.add_argument("--tables", nargs="+", required=True)
     s_.add_argument("--strat", action="append", required=True, help="NAME=file.bed (repeatable)")
     s_.set_defaults(func=cmd_annotate_strat)
+
+    m = sub.add_parser("simulate", help="simulation study of cross-caller transfer")
+    m.add_argument("--config", default="config/simulation.yaml")
+    m.add_argument("--jobs", type=int, default=1, help="parallel replicates")
+    m.add_argument("--replicates", type=int, help="override replicates per scenario")
+    m.add_argument("--out", required=True)
+    m.set_defaults(func=cmd_simulate)
 
     f = sub.add_parser("figures", help="publication figures")
     f.add_argument("--eval", help="output directory of `capf evaluate`")

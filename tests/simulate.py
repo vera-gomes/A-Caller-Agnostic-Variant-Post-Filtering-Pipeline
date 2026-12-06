@@ -2,7 +2,7 @@
 
 Creates a small reference, a set of true variants and three call sets that
 encode the same evidence with the tag schemas of GATK, FreeBayes and BCFtools.
-False calls are generated with the evidence patterns of real artefacts (low
+False calls are generated with the evidence patterns of real false calls (low
 allele fraction, strand bias, low mapping quality, read-end bias) and are
 enriched in homopolymers, so that both harmonised and context features carry
 signal. Calls are annotated as vcfeval would (INFO/CALL = TP/FP/OUT), and a
@@ -51,7 +51,7 @@ def make_sites(seqs: dict, rng: np.random.Generator, n_true: int, n_false: int):
             chrom = rng.choice(list(seqs))
             seq = seqs[chrom]
             if label == 0 and rng.random() < 0.5:
-                # Artefacts concentrate next to homopolymers.
+                # False calls concentrate next to homopolymers.
                 run_start = 1000 + 2000 * rng.integers(0, (len(seq) - 1100) // 2000)
                 pos0 = int(run_start + rng.integers(-2, 3))
             else:
@@ -200,7 +200,7 @@ def write_dataset(outdir: Path, seed: int = 7, n_true: int = 1500, n_false: int 
         missed = 0
         for chrom, pos, r, a, label in sites:
             # Each caller misses some true variants and emits a different
-            # subset of artefacts.
+            # subset of false calls.
             if label == 1 and crng.random() < 0.03:
                 missed += 1
                 base_lines.append("\t".join([chrom, str(pos), ".", r, a, ".", ".", "BASE=FN"]))

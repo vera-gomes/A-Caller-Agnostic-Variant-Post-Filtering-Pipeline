@@ -5,7 +5,7 @@ Code accompanying:
 > Pinto V, Sousa L, Silva C. *A Caller-Agnostic Variant Post-Filtering Pipeline* (in preparation).
 
 `capf` learns a post-filter that separates true germline SNVs and indels from
-artefacts in the output of **any** short-read variant caller. Version 2 is a
+false calls in the output of **any** short-read variant caller. Version 2 is a
 methodological reformulation of version 1; see [CHANGELOG.md](CHANGELOG.md)
 for what changed and why.
 
@@ -129,6 +129,17 @@ stratification annotation, the full HG001 chr20 evaluation and transfer,
 calling for HG002 and HG005, external validation (train HG001, test HG002
 and HG005), and the genome-wide analysis. Run it inside `tmux`; select stages
 with `STAGES="r2 call"`.
+
+### Simulation study
+
+`capf simulate --config config/simulation.yaml --jobs 6 --out results/simulation`
+runs the simulation study of cross-caller transfer (30 scenarios x 100
+replicates, about 20 minutes on 6 cores): a filter trained on a source caller
+is applied to a target caller that differs in score calibration, false call
+composition and reported evidence, using the raw caller score, the read
+evidence alone, or the evidence with the within-caller rank of the score.
+The data-generating model and the invariance result it tests are described in
+`src/capf/simulation.py` and `paper/sections/proposition_simulation.tex`.
 
 ### Lab notebook
 

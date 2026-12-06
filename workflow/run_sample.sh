@@ -112,10 +112,10 @@ call_gatk() {
     -O "$D/calls/gatk.vcf.gz"
 }
 call_freebayes() {
-  run bash -c "freebayes -f '$REF' -r '$REGION' '$BAM' | bgzip -c > '$D/calls/freebayes.vcf.gz'"
+  run bash -c "set -o pipefail; freebayes -f '$REF' -r '$REGION' '$BAM' | bgzip -c > '$D/calls/freebayes.vcf.gz'"
 }
 call_bcftools() {
-  run bash -c "bcftools mpileup -f '$REF' -r '$REGION' -a AD,ADF,ADR,DP,SP --threads $THREADS -Ou '$BAM' | bcftools call -mv -Oz -o '$D/calls/bcftools.vcf.gz'"
+  run bash -c "set -o pipefail; bcftools mpileup -f '$REF' -r '$REGION' -a AD,ADF,ADR,DP,SP --threads $THREADS -Ou '$BAM' | bcftools call -mv -Oz -o '$D/calls/bcftools.vcf.gz'"
 }
 call_octopus() {
   # Octopus annotates FILTER but keeps the records; vcfeval --all-records
@@ -139,7 +139,7 @@ done
 # --- 3. normalisation --------------------------------------------------------
 echo -e "\n### 3. Normalisation" >> "$NOTEBOOK"
 for c in $CALLERS; do
-  run bash -c "bcftools norm -f '$REF' -m -any --check-ref s '$D/calls/$c.vcf.gz' -Ou | bcftools sort -Oz -o '$D/norm/$c.vcf.gz'"
+  run bash -c "set -o pipefail; bcftools norm -f '$REF' -m -any --check-ref s '$D/calls/$c.vcf.gz' -Ou | bcftools sort -Oz -o '$D/norm/$c.vcf.gz'"
   run tabix -f -p vcf "$D/norm/$c.vcf.gz"
   nb_kv "$c normalised records" "$(bcftools view -H "$D/norm/$c.vcf.gz" | wc -l)"
 done

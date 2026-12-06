@@ -1,0 +1,162 @@
+% =====================================================================
+% Draft section: invariance proposition and simulation study
+% (to be merged into the Methods and Results of the Biometrical Journal
+% manuscript; numbers in the Results paragraph are filled in from
+% results/simulation/simulation_summary.tsv once the study has run)
+% =====================================================================
+
+\subsection{Caller scores and within-caller ranks}\label{sec:ranks}
+
+Every variant caller attaches to each candidate call one or more scores
+produced by its own statistical model, such as the site quality (QUAL), the
+genotype quality (GQ) and the quality normalised by depth (QD). These scores
+summarise both the read evidence that is available to any caller and
+information that only the caller's model uses, for instance local haplotype
+assembly or a caller-specific error model. They are therefore informative,
+but their scale is a property of the caller: the same latent degree of
+support is reported on a different numerical scale by each tool. A filter
+trained on the raw scores of one caller learns thresholds on that caller's
+scale, and those thresholds have no meaning for another caller. We formalise
+this and show that replacing each score by its within-caller percentile rank
+removes the dependence on the caller's scale.
+
+Let $S^{*}$ denote the latent support for a candidate being a true variant,
+and let caller $c$ report $Q_c = h_c(S^{*})$, where $h_c$ is an unknown,
+strictly increasing function (the caller's calibration). Write $G_c$ for the
+distribution function of $S^{*}$ among the candidates emitted by caller $c$,
+assumed continuous, and $F_c$ for the distribution function of $Q_c$ among the
+same candidates. The within-caller percentile rank of a candidate is
+$R_c = F_c(Q_c)$, which is estimated without labels by the empirical rank of
+$Q_c$ in the caller's own call set.
+
+\begin{proposition}\label{prop:rank}
+Under the assumptions above, $R_c = G_c(S^{*})$ almost surely. Consequently,
+(i) $R_c$ does not depend on $h_c$; (ii) if two callers $s$ and $t$ emit
+candidates with the same distribution of latent support, $G_s = G_t$, then
+$R_s$ and $R_t$ are the same function of $S^{*}$; and (iii) in general, for
+candidates with the same latent support,
+\begin{equation}\label{eq:rankbound}
+\left| R_s - R_t \right| \le \sup_{x}\left| G_s(x) - G_t(x) \right|,
+\end{equation}
+the Kolmogorov distance between the two distributions of latent support.
+\end{proposition}
+
+\begin{proof}
+Since $h_c$ is strictly increasing, $\{Q_c \le h_c(x)\} = \{S^{*} \le x\}$ for
+every $x$, so that $F_c\{h_c(x)\} = G_c(x)$. Evaluating at $x = S^{*}$ gives
+$R_c = F_c(Q_c) = F_c\{h_c(S^{*})\} = G_c(S^{*})$, which involves $h_c$ only
+through the event $\{S^{*} \le x\}$ and hence not at all. Statement (ii) is
+immediate, and (iii) follows from
+$|R_s - R_t| = |G_s(S^{*}) - G_t(S^{*})| \le \sup_x |G_s(x) - G_t(x)|$.
+\end{proof}
+
+Two remarks qualify the scope of the result. First, tree ensembles are
+already invariant to monotone transformations of a feature when training and
+test data come from the same caller, because their splits depend only on the
+ordering of the values; the proposition concerns transfer between callers,
+where splits learned on the scale of $h_s$ are applied to values on the scale
+of $h_t$. Second, the bound \eqref{eq:rankbound} makes explicit the price of
+the rank transformation: when the target caller emits a different mixture of
+true and false candidates, its ranks are shifted relative to the source, and
+the shift is largest where the two distributions of latent support differ
+most. The simulation study below quantifies both the gain under a change of
+calibration and the loss under a change of composition, and includes a
+recalibration that is not monotone, for which the proposition does not hold.
+
+\subsection{Simulation study}\label{sec:simulation}
+
+The simulation study follows the structure recommended by
+\citet{Morris2019Simulation}. Its aim is to compare, for a post-filter
+trained on one caller and applied without labels and without retraining to
+another caller, the use of the raw caller score, of the read evidence alone,
+and of the read evidence together with the within-caller rank of the score.
+
+Each simulated candidate has a label $Y$ (true variant or false call), a binary
+sequence context $C$ marking difficult regions such as homopolymers, and read
+evidence $E$ consisting of the alternate-allele fraction, the read depth, a
+strand-bias statistic, the mapping quality and a read-position bias
+statistic. False calls are generated with lower allele fractions, a proportion
+with strand bias, a proportion with reduced mapping quality and a shift
+towards read ends, and they are enriched in difficult context. The latent
+support combines the standardised evidence $z(E)$, the context and a variable
+$U$ that depends on $Y$ but is not part of the read evidence, representing
+information that only the caller's model uses,
+\[
+S^{*} = \beta^{\top} z(E) + \gamma U - \delta C + \varepsilon ,
+\qquad \varepsilon \sim N(0, 0.3^2).
+\]
+The source caller reports $Q_s = 30\exp(S^{*}/2)$, a positive score with a
+long right tail like a site quality. The parameters were chosen so that the
+difficulty of the problem matches the HG001 chromosome 20 data: with
+$2\%$ false calls and $10{,}000$ candidates, a gradient-boosted classifier
+reaches an average precision for false calls of about $0.73$ from the
+evidence alone, $0.71$ from the score alone and $0.87$ from both.
+
+The target caller differs from the source in three factors, crossed in a
+full factorial design. The calibration $h_t$ is the same as the source
+(none), a change of units ($5Q_s + 20$), a power compression
+($10\,Q_s^{1/2}$), a logarithmic change of shape and scale
+($8\log(1 + Q_s)$), or a non-monotone recalibration in which independent
+noise is added to $S^{*}$ before the transformation. The proportion of
+false calls among the target's candidates is $2\%$, $5\%$ or $10\%$, against
+$2\%$ in the source, which changes $G_t$. The target either reports the full
+evidence or omits the strand-bias and read-position statistics, as some
+callers do; in the latter case all filters are trained on the features that
+the target reports. Each of the $30$ scenarios is replicated $100$ times with
+$10{,}000$ candidates per caller.
+
+The estimands are the average precision for false calls of the
+transferred filter on the target caller, which does not depend on a
+threshold, and, for the operating point that targets a sensitivity of
+$0.99$, the sensitivity achieved on the target and the proportion of
+false calls removed. The threshold is learned on the source only, from
+cross-validated scores. Four filters are compared, each fitted by logistic
+regression and by LightGBM: raw (evidence, context and $Q$), evidence
+(evidence and context), rank (evidence, context and the within-caller rank
+of $Q$), and an oracle trained and evaluated on labelled target data, which
+bounds what any transfer method can achieve. Performance is summarised by
+the mean over replicates with its Monte Carlo standard error.
+
+% ---------------------------------------------------------------------
+% Results. PROVISIONAL: numbers from a 50-replicate preview run; replace
+% with results/simulation/simulation_summary.tsv (100 replicates) from
+% CHU04. Monte Carlo standard errors were below 0.006 for average
+% precision and below 0.0005 for achieved sensitivity.
+% ---------------------------------------------------------------------
+
+When the target caller had the same calibration and composition as the
+source, the three transferred filters based on the caller score performed as
+well as the oracle: with LightGBM the average precision for false calls was
+$0.880$ for both the raw and the rank features against $0.878$ for the oracle,
+so that the rank transformation cost nothing when it was not needed. A change
+of calibration left the rank filter unaffected, as Proposition~\ref{prop:rank}
+predicts, with average precision between $0.882$ and $0.887$ across the three
+monotone recalibrations, whereas the raw filter fell to $0.763$ under a change
+of units and to about $0.82$ under the power and logarithmic transformations.
+The effect on the operating point was larger than the effect on ranking: the
+threshold learned on the raw source scores kept almost every candidate of the
+target caller, with achieved sensitivity close to $1$ and the proportion of
+false calls removed falling from $0.88$ to $0.40$ under a change of units and to
+$0.61$ under the power transformation, while the rank filter kept its
+sensitivity at the target of $0.99$ and removed $0.88$ of the false calls. The
+filter based on the evidence alone was insensitive to calibration by
+construction but lost about $0.11$ in average precision, which measures the
+information contained in the caller's own model.
+
+A change of composition affected the rank filter in the way described by
+\eqref{eq:rankbound}. With $5\%$ and $10\%$ of false calls in the target, its
+average precision stayed within $0.02$ of the oracle, but the transferred
+threshold became conservative, with achieved sensitivity of $0.993$ and $0.996$
+and a smaller proportion of false calls removed, $0.82$ and $0.77$ against
+$0.87$ for the oracle. The error is in the direction of keeping true variants,
+because a larger proportion of false calls pushes the ranks of true variants
+upwards. When the recalibration was not monotone, no transferred filter
+approached the oracle closely and the rank filter had no advantage over the
+raw filter (average precision $0.820$ and $0.817$, oracle $0.830$), as expected
+when the assumption of the proposition fails; the raw threshold then
+undershot the target sensitivity ($0.977$). Omitting the strand and
+read-position statistics lowered all filters by $0.01$ to $0.04$ without
+changing these conclusions, and logistic regression showed the same pattern
+for the operating point, although its ranking was less affected by monotone
+recalibration of the raw score because the fitted function is monotone in
+that score.

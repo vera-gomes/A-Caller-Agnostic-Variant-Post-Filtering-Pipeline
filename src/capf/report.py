@@ -37,7 +37,7 @@ plt.rcParams.update({
 
 
 def _label(metric: str) -> str:
-    return {"ARTEFACT_AP": "artefact-detection AP", "PR_AUC": "PR-AUC", "ROC_AUC": "ROC-AUC"}.get(
+    return {"ARTEFACT_AP": "false-call AP", "PR_AUC": "PR-AUC", "ROC_AUC": "ROC-AUC"}.get(
         metric, metric.replace("_", "-"))
 
 
@@ -119,7 +119,7 @@ def ablation(boot: pd.DataFrame, out: Path, metric: str = "ARTEFACT_AP", model: 
 
 def vartype(metrics: pd.DataFrame, out: Path, model: str = "LGB",
             feature_sets=("native", "agnostic_vcf", "agnostic")) -> None:
-    """Artefact-detection AP for SNPs and indels separately."""
+    """False-call AP for SNPs and indels separately."""
     m = metrics[(metrics["STRATUM"] == "VARTYPE") & metrics["LEVEL"].isin(["SNP", "INDEL"])]
     m = m[m["TARGET_SENSITIVITY"] == m["TARGET_SENSITIVITY"].min()]
     m = pd.concat([m[(m["MODEL"] == model) & m["FEATURE_SET"].isin(feature_sets)],
@@ -233,3 +233,40 @@ def make_all(out: Path, eval_dir: Optional[Path] = None, transfer_dir: Optional[
                 transfer(t, out, model, fs)
     if external_dir:
         external(pd.read_csv(Path(external_dir) / "external_metrics.tsv", sep="\t"), out)
+
+
+def simulation(summary: pd.DataFrame, out: Path, model: str = "LGB") -> None:
+    """Simulation study: false-call AP and achieved sensitivity on
+    the target caller, by calibration (x), composition (panels) and
+    availability (rows), for each feature set; error bars are 2 Monte Carlo SE."""
+    d = summary[summary["MODEL"] == model]
+    cals = [c for c in ["none", "scale", "power", "log", "noisy"] if c in set(d["CALIBRATION"])]
+    fracs = sorted(d["FALSE_FRACTION_TARGET"].unique())
+    avails = [a for a in ["full", "partial"] if a in set(d["AVAILABILITY"])]
+    sets = [s for s in ["raw", "evidence", "rank", "oracle"] if s in set(d["FEATURE_SET"])]
+    styles = _style(sets, sets)
+    for metric, label in (("ARTEFACT_AP", "false-call AP (target)"),
+                          ("FILTER_RECALL", "achieved sensitivity (target 0.99)")):
+        fig, axes = plt.subplots(len(avails), len(fracs), figsize=(3.0 * len(fracs), 2.4 * len(avails) + 0.6),
+                                 sharex=True, sharey=True, squeeze=False)
+        x = np.arange(len(cals))
+        offs = np.linspace(-0.24, 0.24, len(sets))
+        for i, av in enumerate(avails):
+            for j, ff in enumerate(fracs):
+                ax = axes[i][j]
+                for k, fs in enumerate(sets):
+                    color, marker = styles[fs]
+                    s = d[(d["AVAILABILITY"] == av) & (d["FALSE_FRACTION_TARGET"] == ff)
+                          & (d["FEATURE_SET"] == fs)].set_index("CALIBRATION").reindex(cals)
+                    ax.errorbar(x + offs[k], s[f"{metric}_MEAN"], yerr=2 * s[f"{metric}_SE"], fmt=marker,
+                                color=color, ms=4.5, lw=1, capsize=0, label=fs)
+                if metric == "FILTER_RECALL":
+                    ax.axhline(0.99, color=MUTED, lw=0.8, ls="--")
+                ax.set_xticks(x, cals, rotation=30, ha="right")
+                if i == 0:
+                    ax.set_title(f"false calls in target: {ff:.0%}", loc="left", color=INK, fontsize=8.5)
+                if j == 0:
+                    ax.set_ylabel(f"{av} evidence\n" + label, fontsize=8)
+        axes[0][-1].legend(title="feature set", loc="center left", bbox_to_anchor=(1.02, 0.5))
+        fig.supxlabel("target caller calibration h_t", fontsize=9)
+        _save(fig, d, out, f"fig_simulation_{metric.lower()}_{model}")

@@ -361,7 +361,7 @@ def artefact_ap(y, s) -> float:
 
     With few false calls among many true ones, the usual PR-AUC (true calls
     as the positive class) is close to 1 for any reasonable model and does
-    not discriminate; the artefact-detection AP is the informative summary.
+    not discriminate; the false-call AP is the informative summary.
     Its chance level is the fraction of false calls.
     """
     y = np.asarray(y).astype(int)
@@ -526,6 +526,20 @@ def run_transfer(
                                                      test["VARTYPE"].astype(str).to_numpy(), s, threshold_by)
                 frames.append(frame)
     return pd.concat(frames, ignore_index=True)
+
+
+PRED_DTYPES = {"TRAIN_ON": "category", "CALLER": "category", "FEATURE_SET": "category",
+               "MODEL": "category", "VARTYPE": "category", "LABEL": "int8", "SCORE": "float32"}
+
+
+def read_predictions(path) -> pd.DataFrame:
+    """Read a large prediction table with only the columns needed for
+    metrics, in compact types (identifiers such as VARIANT_ID are skipped;
+    43 million rows fit in about 1 GB)."""
+    header = pd.read_csv(path, sep="\t", nrows=0).columns
+    keep = [c for c in header if c in PRED_DTYPES or c.startswith("KEEP_")]
+    dtypes = {c: PRED_DTYPES.get(c, "int8") for c in keep}
+    return pd.read_csv(path, sep="\t", usecols=keep, dtype=dtypes)
 
 
 def summarize_transfer(pred: pd.DataFrame) -> pd.DataFrame:

@@ -16,6 +16,7 @@
 #   external  train on HG001, test on HG002 and on HG005
 #                                             -> results/analysis_external_<S>
 #   wgs       NA12878 whole genome (VCF only): run_wgs.sh, all its steps
+#   sim       simulation study (config/simulation.yaml) -> results/simulation
 #
 # Usage (inside tmux, with the capf environment active):
 #   workflow/run_all.sh                 # all stages
@@ -38,7 +39,7 @@ export STRAT_DIR=${STRAT_DIR:-}
 export THREADS=${THREADS:-6}
 export REGION=chr20
 export HTS_CA_BUNDLE=${HTS_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
-STAGES=${STAGES:-"strat r2 call external wgs"}
+STAGES=${STAGES:-"strat r2 call external wgs sim"}
 CALLERS="gatk freebayes bcftools octopus"
 CONFIG=config/default.yaml
 
@@ -133,11 +134,17 @@ do_wgs() {
   workflow/run_wgs.sh
 }
 
+do_sim() {
+  [[ -s results/simulation/simulation_summary.tsv ]] && { nb_note "simulation already present"; return 0; }
+  run capf simulate --config config/simulation.yaml --jobs "$THREADS" --out results/simulation
+}
+
 has strat    && stage strat do_strat
 has r2       && stage r2 do_r2
 has call     && stage call do_call
 has external && stage external do_external
 has wgs      && stage wgs do_wgs
+has sim      && stage sim do_sim
 
 nb_note "run_all.sh finished; failed stages:${FAILED:- none}"
 echo "[$(date)] done; failed stages:${FAILED:- none}"

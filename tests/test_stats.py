@@ -73,3 +73,29 @@ def test_artefact_ap_chance_and_perfect():
     y = (rng.random(20000) > 0.02).astype(int)
     chance = artefact_ap(y, rng.random(20000))
     assert chance == pytest.approx((y == 0).mean(), abs=0.01)
+
+
+def test_rank_invariance_proposition():
+    """Within-caller percentile ranks do not depend on a strictly increasing
+    recalibration of the caller score (Proposition 1)."""
+    from scipy.stats import rankdata
+
+    from capf.simulation import h_source, h_target
+
+    rng = np.random.default_rng(3)
+    s = rng.normal(size=5000)
+    r0 = rankdata(h_source(s))
+    for cal in ("scale", "power", "log"):
+        assert np.array_equal(rankdata(h_target(s, cal, rng)), r0)
+    assert not np.array_equal(rankdata(h_target(s, "noisy", rng)), r0)
+
+
+def test_simulation_replicate_runs():
+    from capf.models import build_models
+    from capf.simulation import Scenario, run_replicate
+
+    rows = run_replicate(Scenario(calibration="log", n=3000), 1,
+                         build_models({"enabled": ["LR"]}), sensitivity=0.95)
+    sets = {r["FEATURE_SET"] for r in rows}
+    assert sets == {"raw", "evidence", "rank", "oracle"}
+    assert all(0 <= r["ARTEFACT_AP"] <= 1 for r in rows)

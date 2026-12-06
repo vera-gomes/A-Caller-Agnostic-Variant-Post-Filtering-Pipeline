@@ -6,7 +6,7 @@ random_state: 42
 models:
   # LGB_tuned (randomised hyperparameter search) is available but not in the
   # default set: in the first full run it did not improve on default LightGBM
-  # (artefact-detection AP difference -0.004 to -0.021) at several times the cost.
+  # (false-call AP difference -0.004 to -0.021) at several times the cost.
   enabled: [GM, BGM, LR, RF, LGB]
   mixture: {n_components: 5, max_iter: 500, bgm_max_iter: 1000, weight_concentration_prior: 0.01}
   LR: {max_iter: 2000}

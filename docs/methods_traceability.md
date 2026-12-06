@@ -37,4 +37,6 @@ procedure.
 | Pre-specified contrasts, Holm across the family | `cli.prespecified_contrasts` | `evaluation.contrasts` |
 | Bootstrap p-values with add-one correction | `stats.paired_bootstrap` | |
 | Stratification columns added to existing tables | `cli.cmd_annotate_strat` | `config/stratifications.tsv` |
+| Proposition (rank invariance to monotone recalibration) | `table.add_rank_features`; test `test_rank_invariance_proposition` | |
+| Simulation study (ADEMP) | `simulation.py`; `cli.cmd_simulate` | `config/simulation.yaml` |
 | Figures | `report.py` | |
