@@ -171,3 +171,22 @@ def test_transfer_metrics_from_file(data, tmp_path):
     direct = summarize_transfer(pred)
     assert len(m) == len(direct)
     assert np.allclose(m["ARTEFACT_AP"].to_numpy(), direct["ARTEFACT_AP"].to_numpy(), atol=1e-6)
+
+
+def test_transfer_feature_space_is_per_pair(data):
+    """A caller that does not report a feature must not remove it from
+    transfer pairs it is not part of (regression: sparse Octopus VCF)."""
+    _, tables = data
+    tables = {c: t.copy() for c, t in tables.items()}
+    sparse = sorted(tables)[-1]
+    tables[sparse]["VAF"] = np.nan
+    pred = run_transfer(tables, build_models({"enabled": ["LR"]}), ["chr20"], "harmonized",
+                        (0.99,), inner_splits=2)
+    nf = pred.groupby(["TRAIN_ON", "CALLER"], observed=True)["N_FEATURES"].first()
+    others = [c for c in tables if c != sparse]
+    full = nf[(others[0], others[1])]
+    assert nf[(others[0], others[0])] == full
+    assert nf[(others[0], sparse)] == full - 1
+    assert nf[(sparse, others[0])] == full - 1
+    m = summarize_transfer(pred)
+    assert "N_FEATURES" in m.columns

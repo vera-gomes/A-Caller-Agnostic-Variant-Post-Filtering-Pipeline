@@ -487,12 +487,15 @@ def run_transfer(
     Thresholds come from inner cross-validation on the training caller.
     """
     callers = list(tables)
-    # Common columns: the agnostic feature set exists for every caller.
-    common = None
-    for t in tables.values():
-        cols = set(feature_columns(t, feature_set))
-        common = cols if common is None else common & cols
-    order = [c for c in feature_columns(next(iter(tables.values())), feature_set) if c in common]
+    # Features each caller actually reports (all-missing columns are dropped
+    # by ``feature_columns``). The shared feature space is decided per
+    # (training source, target) pair, so a caller with a sparse VCF does not
+    # shrink the feature space of pairs it is not part of.
+    avail = {c: feature_columns(t, feature_set) for c, t in tables.items()}
+
+    def shared(names):
+        common = set.intersection(*(set(avail[n]) for n in names))
+        return [c for c in avail[names[0]] if c in common]
 
     def split(t):
         is_test = in_regions(t, test_chroms)
@@ -506,30 +509,39 @@ def run_transfer(
         keep = subsample_train(np.arange(len(train)), train["LABEL"].to_numpy().astype(int),
                                max_train_rows, random_state)
         train = train.iloc[keep].reset_index(drop=True)
-        X_tr, y_tr = train[order], train["LABEL"].to_numpy().astype(int)
+        y_tr = train["LABEL"].to_numpy().astype(int)
         groups = genomic_groups(train, inner_splits, block_bp)
+        vt_tr = train["VARTYPE"].astype(str).to_numpy()
         targets = callers if not source_name.startswith("ALL_BUT_") else [source_name[len("ALL_BUT_"):]]
-        for name, model in models.items():
-            fitted = fit_model(model, X_tr, y_tr, groups)
-            ref = inner_scores(model, X_tr, y_tr, groups, inner_splits, random_state, fitted)
-            vt_tr = train["VARTYPE"].astype(str).to_numpy()
-            for target in targets:
-                test = parts[target][1]
-                s_test = score(fitted, test[order])
-                frame = test[ID_COLS].copy()
-                frame["TRAIN_ON"] = source_name
-                frame["MODEL"] = name
-                frame["FEATURE_SET"] = feature_set
-                frame["SCORE"] = s_test
-                for s in sensitivities:
-                    frame[f"KEEP_{s:g}"], _ = decide(y_tr, ref, vt_tr, s_test,
-                                                     test["VARTYPE"].astype(str).to_numpy(), s, threshold_by)
-                frames.append(frame)
+        # One fit per distinct feature space among the targets.
+        by_space: Dict[tuple, List[str]] = {}
+        for target in targets:
+            by_space.setdefault(tuple(shared(source_callers + [target])), []).append(target)
+        for order, space_targets in by_space.items():
+            order = list(order)
+            X_tr = train[order]
+            for name, model in models.items():
+                fitted = fit_model(model, X_tr, y_tr, groups)
+                ref = inner_scores(model, X_tr, y_tr, groups, inner_splits, random_state, fitted)
+                for target in space_targets:
+                    test = parts[target][1]
+                    s_test = score(fitted, test[order])
+                    frame = test[ID_COLS].copy()
+                    frame["TRAIN_ON"] = source_name
+                    frame["MODEL"] = name
+                    frame["FEATURE_SET"] = feature_set
+                    frame["N_FEATURES"] = len(order)
+                    frame["SCORE"] = s_test
+                    for s in sensitivities:
+                        frame[f"KEEP_{s:g}"], _ = decide(y_tr, ref, vt_tr, s_test,
+                                                         test["VARTYPE"].astype(str).to_numpy(), s, threshold_by)
+                    frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
 
 PRED_DTYPES = {"TRAIN_ON": "category", "CALLER": "category", "FEATURE_SET": "category",
-               "MODEL": "category", "VARTYPE": "category", "LABEL": "int8", "SCORE": "float32"}
+               "MODEL": "category", "VARTYPE": "category", "LABEL": "int8", "SCORE": "float32",
+               "N_FEATURES": "int16"}
 
 
 def read_predictions(path) -> pd.DataFrame:
@@ -551,6 +563,7 @@ def summarize_transfer(pred: pd.DataFrame) -> pd.DataFrame:
             yy, ss = gg["LABEL"].to_numpy(), gg["SCORE"].to_numpy()
             base = {"TRAIN_ON": train_on, "TEST_ON": target, "FEATURE_SET": fs, "MODEL": model,
                     "VARTYPE": vt, "N": len(gg),
+                    "N_FEATURES": int(g["N_FEATURES"].iloc[0]) if "N_FEATURES" in g else None,
                     "ROC_AUC": _safe_auc(yy, ss, roc_auc_score),
                     "PR_AUC": _safe_auc(yy, ss, average_precision_score),
                     "ARTEFACT_AP": artefact_ap(yy, ss),
