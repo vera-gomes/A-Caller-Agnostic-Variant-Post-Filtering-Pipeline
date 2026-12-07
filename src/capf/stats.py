@@ -170,17 +170,23 @@ def paired_bootstrap(
     for a, b in combinations(names, 2):
         d = draws[a] - draws[b]
         lo, hi = np.nanpercentile(d, [2.5, 97.5])
-        # Two-sided bootstrap p-value for H0: difference = 0.
-        # Add-one correction: a bootstrap p-value is never exactly 0, its
-        # resolution is 1/(n_boot + 1).
+        # Two-sided p-value for H0: difference = 0 by the normal approximation
+        # to the bootstrap distribution, z = estimate / SE_BOOT, with SE_BOOT
+        # the SD of the bootstrap differences (P_NORMAL, used for Holm). The
+        # empirical bootstrap p-value (P_BOOT, add-one corrected) cannot fall
+        # below 2/(n_boot + 1) and is kept for reference only.
+        from scipy.stats import norm as _norm
+        est = point[a] - point[b]
+        se = float(np.nanstd(d, ddof=1))
+        p_norm = float(2 * _norm.sf(abs(est) / se)) if se > 0 else (0.0 if est != 0 else 1.0)
         n = np.isfinite(d).sum()
-        p = 2 * min((np.nansum(d <= 0) + 1) / (n + 1), (np.nansum(d >= 0) + 1) / (n + 1))
+        p_emp = 2 * min((np.nansum(d <= 0) + 1) / (n + 1), (np.nansum(d >= 0) + 1) / (n + 1))
         rows.append({"METRIC": metric, "KEEP": keep_col, "MODEL_A": a, "MODEL_B": b,
-                     "ESTIMATE": point[a] - point[b], "CI_LO": lo, "CI_HI": hi,
-                     "P_BOOT": float(min(p, 1.0))})
+                     "ESTIMATE": est, "CI_LO": lo, "CI_HI": hi, "SE_BOOT": se,
+                     "P_NORMAL": min(p_norm, 1.0), "P_BOOT": float(min(p_emp, 1.0))})
     out = pd.DataFrame(rows)
     mask = out["MODEL_B"].notna()
-    out.loc[mask, "P_HOLM"] = holm(out.loc[mask, "P_BOOT"].to_numpy())
+    out.loc[mask, "P_HOLM"] = holm(out.loc[mask, "P_NORMAL"].to_numpy())
     return out
 
 

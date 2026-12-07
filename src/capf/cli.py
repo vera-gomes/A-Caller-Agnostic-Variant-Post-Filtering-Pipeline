@@ -197,8 +197,14 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
                 # Normal-approximation p-value from the bootstrap SE (taken
                 # from the percentile CI). The percentile p-value has a
                 # resolution of 1/(n_boot+1), too coarse for a Holm family.
-                se = (hi - lo) / (2 * 1.959964)
-                p_norm = float(2 * norm.sf(abs(sign * r["ESTIMATE"]) / se)) if se > 0 else float("nan")
+                # Prefer the SE and normal p-value computed in stats.paired_bootstrap
+                # (SD of the bootstrap differences); older files fall back to the SE
+                # implied by the percentile CI.
+                if "SE_BOOT" in r.index and pd.notna(r["SE_BOOT"]):
+                    se, p_norm = float(r["SE_BOOT"]), float(r["P_NORMAL"])
+                else:
+                    se = (hi - lo) / (2 * 1.959964)
+                    p_norm = float(2 * norm.sf(abs(sign * r["ESTIMATE"]) / se)) if se > 0 else float("nan")
                 rows.append({"CALLER": caller, "METRIC": metric, "KEEP": r["KEEP"], "A": a, "B": c,
                              "DIFF": sign * r["ESTIMATE"], "CI_LO": lo, "CI_HI": hi, "SE_BOOT": se,
                              "P_BOOT": r["P_BOOT"], "P_NORMAL": p_norm})
