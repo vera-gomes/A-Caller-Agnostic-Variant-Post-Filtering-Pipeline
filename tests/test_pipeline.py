@@ -190,3 +190,36 @@ def test_transfer_feature_space_is_per_pair(data):
     assert nf[(sparse, others[0])] == full - 1
     m = summarize_transfer(pred)
     assert "N_FEATURES" in m.columns
+
+
+def test_reassess_regions_and_fp_ca(data, tmp_path):
+    """Saved predictions re-evaluated on a region subset and with FP_CA
+    counted as true calls; no model is refitted."""
+    import yaml
+
+    from capf.cli import main
+    from capf.table import write_table
+
+    _, tables = data
+    path = tmp_path / "bcftools.tsv.gz"
+    write_table(tables["bcftools"], path)
+    cfg = {"models": {"enabled": ["LR"]},
+           "evaluation": {"feature_sets": ["harmonized"], "split": "group_kfold", "n_splits": 2,
+                          "inner_splits": 2, "sensitivities": [0.99], "n_boot": 20,
+                          "contrasts": [["harmonized/LR", "baseline/QUAL"]]}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["evaluate", "--tables", str(path), "--config", str(cfg_path), "--out", str(tmp_path / "ev")])
+    chrom = str(tables["bcftools"]["CHROM"].iloc[0])
+    for mode in ("negative", "positive", "exclude"):
+        out = tmp_path / f"re_{mode}"
+        main(["reassess", "--eval", str(tmp_path / "ev"), "--regions", chrom, "--fp-ca", mode,
+              "--tables", str(path), "--config", str(cfg_path), "--out", str(out)])
+        m = pd.read_csv(out / "metrics.tsv", sep="\t")
+        assert set(m["FP_CA"]) == {mode}
+        counts = pd.read_csv(out / "fp_ca_counts.tsv", sep="\t")
+        assert counts.loc[counts["VARTYPE"] == "ALL", "N_FP_CA"].iloc[0] > 0
+        assert (out / "stats" / "contrasts.tsv").exists()
+    n = {mode: pd.read_csv(tmp_path / f"re_{mode}" / "metrics.tsv", sep="\t").query(
+        "STRATUM == 'ALL' and MODEL == 'LR'")["N_FALSE"].iloc[0] for mode in ("negative", "positive", "exclude")}
+    assert n["positive"] == n["exclude"] < n["negative"]

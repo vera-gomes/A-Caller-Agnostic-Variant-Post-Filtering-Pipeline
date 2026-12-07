@@ -197,14 +197,8 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
                 # Normal-approximation p-value from the bootstrap SE (taken
                 # from the percentile CI). The percentile p-value has a
                 # resolution of 1/(n_boot+1), too coarse for a Holm family.
-                # Prefer the SE and normal p-value computed in stats.paired_bootstrap
-                # (SD of the bootstrap differences); older files fall back to the SE
-                # implied by the percentile CI.
-                if "SE_BOOT" in r.index and pd.notna(r["SE_BOOT"]):
-                    se, p_norm = float(r["SE_BOOT"]), float(r["P_NORMAL"])
-                else:
-                    se = (hi - lo) / (2 * 1.959964)
-                    p_norm = float(2 * norm.sf(abs(sign * r["ESTIMATE"]) / se)) if se > 0 else float("nan")
+                se = (hi - lo) / (2 * 1.959964)
+                p_norm = float(2 * norm.sf(abs(sign * r["ESTIMATE"]) / se)) if se > 0 else float("nan")
                 rows.append({"CALLER": caller, "METRIC": metric, "KEEP": r["KEEP"], "A": a, "B": c,
                              "DIFF": sign * r["ESTIMATE"], "CI_LO": lo, "CI_HI": hi, "SE_BOOT": se,
                              "P_BOOT": r["P_BOOT"], "P_NORMAL": p_norm})
@@ -402,6 +396,83 @@ def cmd_contrasts(args) -> None:
     _save(prespecified_contrasts(stats, cfg["evaluation"]["contrasts"]), stats / "contrasts.tsv")
 
 
+def cmd_reassess(args) -> None:
+    """Re-evaluate saved out-of-fold predictions on a subset of regions and/or
+    under another convention for genotype-only errors (vcfeval FP_CA).
+
+    No model is refitted: scores and keep/filter decisions are those of the
+    original run; only the evaluated records and their labels change.
+    ``--fp-ca negative`` keeps the training convention (allele-correct,
+    genotype-wrong calls are false), ``positive`` counts them as true calls
+    and ``exclude`` drops them.
+    """
+    import gc
+    import glob
+
+    from .evaluation import in_regions, summarize
+
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg = _load_config(args.config)
+    ev = cfg.get("evaluation", {})
+    keep_main = f"KEEP_{ev.get('audit_sensitivity', 0.99):g}"
+    n_boot = ev.get("n_boot", 1000)
+    block = ev.get("bootstrap_block_bp", 1_000_000)
+    seed = ev.get("seed", 123)
+    engine = {}
+    for arg in args.tables or []:
+        for path in sorted(glob.glob(arg)) or [arg]:
+            t = pd.read_csv(path, sep="\t", usecols=["VARIANT_ID", "CALLER", "ENGINE_CALL"],
+                            dtype={"VARIANT_ID": str, "CALLER": str, "ENGINE_CALL": "category"})
+            engine.setdefault(str(t["CALLER"].iloc[0]), []).append(t[["VARIANT_ID", "ENGINE_CALL"]])
+    engine = {c: pd.concat(f, ignore_index=True).drop_duplicates("VARIANT_ID") for c, f in engine.items()}
+    if args.fp_ca != "negative" and not engine:
+        raise SystemExit("--fp-ca positive/exclude needs --tables (for vcfeval ENGINE_CALL)")
+
+    metrics, counts = [], []
+    for path in sorted(glob.glob(str(Path(args.eval) / "oof" / "*.tsv.gz"))):
+        oof = pd.read_csv(path, sep="\t", dtype={"VARIANT_ID": str, "CHROM": str})
+        caller = str(oof["CALLER"].iloc[0])
+        if args.regions:
+            oof = oof[in_regions(oof, args.regions)].reset_index(drop=True)
+        if caller in engine:
+            oof = oof.merge(engine[caller], on="VARIANT_ID", how="left")
+            fp_ca = (oof["ENGINE_CALL"].astype(str) == "FP_CA").to_numpy()
+            one = oof.drop_duplicates("VARIANT_ID")
+            for vt, g in [("ALL", one)] + list(one.groupby("VARTYPE")):
+                ca = (g["ENGINE_CALL"].astype(str) == "FP_CA")
+                counts.append({"CALLER": caller, "VARTYPE": vt, "N": len(g),
+                               "N_FALSE": int((g["LABEL"] == 0).sum()), "N_FP_CA": int(ca.sum()),
+                               "FP_CA_SHARE_OF_FALSE": float(ca.sum() / max(1, (g["LABEL"] == 0).sum()))})
+            del one
+            if args.fp_ca == "positive":
+                oof.loc[fp_ca, "LABEL"] = 1
+            elif args.fp_ca == "exclude":
+                oof = oof[~fp_ca].reset_index(drop=True)
+            oof = oof.drop(columns="ENGINE_CALL")
+        log.info("%s: %d records after selection", caller, oof["VARIANT_ID"].nunique())
+        strata = ["VARTYPE"] + sorted(c for c in oof.columns if c.startswith("STRAT_"))
+        metrics.append(summarize(oof, None, strata))
+        scored = oof[~oof["MODEL"].isin(["CALLER_FILTER", "HARD_FILTER"])]
+        wide = wide_by_model(scored, caller)
+        boot = [paired_bootstrap(wide, "ARTEFACT_AP", None, n_boot, block, seed),
+                paired_bootstrap(wide, "PRECISION", keep_main, n_boot, block, seed)]
+        _save(pd.concat(boot), out / "stats" / f"{caller}.bootstrap.tsv")
+        del oof, scored, wide
+        gc.collect()
+    m = pd.concat(metrics, ignore_index=True)
+    m.insert(0, "FP_CA", args.fp_ca)
+    m.insert(0, "REGIONS", ",".join(args.regions) if args.regions else "ALL")
+    _save(m, out / "metrics.tsv")
+    if counts:
+        _save(pd.DataFrame(counts), out / "fp_ca_counts.tsv")
+    if ev.get("contrasts"):
+        _save(prespecified_contrasts(out / "stats", ev["contrasts"]), out / "stats" / "contrasts.tsv")
+    with open(out / "run_info.json", "w", encoding="utf-8") as fh:
+        json.dump({"capf_version": __version__, "eval": args.eval, "regions": args.regions,
+                   "fp_ca": args.fp_ca, "tables": args.tables}, fh, indent=2, default=str)
+
+
 def cmd_annotate_strat(args) -> None:
     """Add (or replace) GIAB stratification columns in existing tables,
     without rebuilding them from the VCF and BAM."""
@@ -514,6 +585,15 @@ def main(argv: List[str] | None = None) -> None:
     k.add_argument("--eval", required=True, help="output directory of `capf evaluate`")
     k.add_argument("--config", default="config/default.yaml")
     k.set_defaults(func=cmd_contrasts)
+
+    r_ = sub.add_parser("reassess", help="re-evaluate saved predictions on a region subset or FP_CA convention")
+    r_.add_argument("--eval", required=True, help="evaluate output directory (uses its oof/)")
+    r_.add_argument("--regions", nargs="*", help="keep only these regions (e.g. 21 22)")
+    r_.add_argument("--fp-ca", choices=["negative", "positive", "exclude"], default="negative")
+    r_.add_argument("--tables", nargs="*", help="feature tables (globs) to read vcfeval ENGINE_CALL")
+    r_.add_argument("--config", required=True)
+    r_.add_argument("--out", required=True)
+    r_.set_defaults(func=cmd_reassess)
 
     s_ = sub.add_parser("annotate-strat", help="add stratification columns to existing tables")
     s_.add_argument("--tables", nargs="+", required=True)
