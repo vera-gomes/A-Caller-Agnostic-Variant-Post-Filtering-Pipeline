@@ -223,3 +223,29 @@ def test_reassess_regions_and_fp_ca(data, tmp_path):
     n = {mode: pd.read_csv(tmp_path / f"re_{mode}" / "metrics.tsv", sep="\t").query(
         "STRATUM == 'ALL' and MODEL == 'LR'")["N_FALSE"].iloc[0] for mode in ("negative", "positive", "exclude")}
     assert n["positive"] == n["exclude"] < n["negative"]
+
+
+def test_evaluate_fp_ca_conventions(data, tmp_path):
+    import yaml
+
+    from capf.cli import apply_fp_ca, main
+    from capf.table import write_table
+
+    _, tables = data
+    t = tables["gatk"]
+    n_ca = int((t["ENGINE_CALL"].astype(str) == "FP_CA").sum())
+    assert n_ca > 0
+    assert apply_fp_ca(t, "positive")["LABEL"].sum() == t["LABEL"].sum() + n_ca
+    assert len(apply_fp_ca(t, "exclude")) == len(t) - n_ca
+    path = tmp_path / "gatk.tsv.gz"
+    write_table(t, path)
+    cfg = {"models": {"enabled": ["LR", "GM"]},
+           "evaluation": {"feature_sets": ["harmonized"], "n_splits": 2, "inner_splits": 2,
+                          "sensitivities": [0.99], "n_boot": 10}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["evaluate", "--tables", str(path), "--config", str(cfg_path), "--models", "LR",
+          "--fp-ca", "exclude", "--out", str(tmp_path / "ev")])
+    m = pd.read_csv(tmp_path / "ev" / "metrics.tsv", sep="\t")
+    assert set(m["MODEL"]) - {"QUAL", "CALLER_FILTER", "HARD_FILTER"} == {"LR"}
+    assert m.query("STRATUM == 'ALL'")["N"].iloc[0] == len(t) - n_ca

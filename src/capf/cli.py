@@ -209,6 +209,23 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
     return out
 
 
+def apply_fp_ca(table: pd.DataFrame, mode: str) -> pd.DataFrame:
+    """Label convention for vcfeval FP_CA calls (right allele, wrong genotype).
+
+    ``negative`` (default): false calls. ``positive``: true calls.
+    ``exclude``: removed from training and evaluation.
+    """
+    is_ca = (table["ENGINE_CALL"].astype(str) == "FP_CA").to_numpy()
+    log.info("FP_CA convention %s: %d calls affected", mode, int(is_ca.sum()))
+    if mode == "positive":
+        table = table.copy()
+        table.loc[is_ca, "LABEL"] = 1
+        return table
+    if mode == "exclude":
+        return table[~is_ca].reset_index(drop=True)
+    return table
+
+
 def cmd_evaluate(args) -> None:
     """Within-caller evaluation, one caller at a time to bound memory."""
     import gc
@@ -221,7 +238,14 @@ def cmd_evaluate(args) -> None:
     ev = cfg.get("evaluation", {})
     sens = ev.get("sensitivities", [0.90, 0.99, 0.999])
     models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
+    if getattr(args, "models", None):
+        models = {k: v for k, v in models.items() if k in args.models}
     feature_sets = args.feature_sets or ev.get("feature_sets", ["native", "harmonized", "agnostic"])
+    fp_ca = getattr(args, "fp_ca", "negative")
+    if fp_ca != "negative" and args.missed:
+        log.warning("--fp-ca %s: end-to-end recall is not computed (benchmark FN counts assume "
+                    "genotype-level matching)", fp_ca)
+        args.missed = None
     keep_main = f"KEEP_{ev.get('audit_sensitivity', 0.99):g}"
     n_boot = ev.get("n_boot", 1000)
     block = ev.get("bootstrap_block_bp", 1_000_000)
@@ -231,6 +255,8 @@ def cmd_evaluate(args) -> None:
     for i, arg in enumerate(args.tables):
         table = _read_arg(arg)
         caller = str(table["CALLER"].iloc[0])
+        if fp_ca != "negative":
+            table = apply_fp_ca(table, fp_ca)
         missed = _missed([args.missed[i]], [caller]) if args.missed else {}
         log.info("evaluating %s: %d labelled calls", caller, len(table))
         splits = make_splits(table, ev.get("split", "group_kfold"), ev.get("n_splits", 5),
@@ -277,7 +303,7 @@ def cmd_evaluate(args) -> None:
         _save(prespecified_contrasts(out / "stats", contrasts), out / "stats" / "contrasts.tsv")
     with open(out / "run_info.json", "w", encoding="utf-8") as fh:
         json.dump({"capf_version": __version__, "config": cfg, "tables": args.tables,
-                   "feature_sets": feature_sets}, fh, indent=2, default=str)
+                   "feature_sets": feature_sets, "models": list(models), "fp_ca": fp_ca}, fh, indent=2, default=str)
 
 
 # ---------------------------------------------------------------------------
@@ -554,6 +580,9 @@ def main(argv: List[str] | None = None) -> None:
     e.add_argument("--tables", nargs="+", required=True)
     e.add_argument("--missed", nargs="+", help="*.missed_by_caller.json, same order as --tables")
     e.add_argument("--feature-sets", nargs="+")
+    e.add_argument("--models", nargs="+", help="subset of the configured models")
+    e.add_argument("--fp-ca", choices=["negative", "positive", "exclude"], default="negative",
+                   help="label convention for allele-correct, genotype-wrong calls (vcfeval FP_CA)")
     e.add_argument("--config")
     e.add_argument("--out", required=True)
     e.set_defaults(func=cmd_evaluate)
