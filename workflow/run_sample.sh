@@ -33,6 +33,9 @@
 #   OCTOPUS_EXTRA  optional extra arguments for Octopus (e.g. additional
 #              annotations; check `octopus --help` for your version)
 #
+#   CALLERS    callers to run (default: gatk freebayes bcftools octopus);
+#              clair3 and deepvariant are also available (comparison)
+#
 # Tools (see environment.yml): samtools, bcftools, htslib, gatk4, freebayes,
 # rtg-tools, this package (pip install -e .), and Octopus in its own
 # environment (environment-octopus.yml).
@@ -123,6 +126,29 @@ call_octopus() {
   # shellcheck disable=SC2086
   run $OCTOPUS -R "$REF" -I "$BAM" -T "$REGION" --threads "$THREADS" $OCTOPUS_EXTRA \
     -o "$D/calls/octopus.vcf.gz"
+}
+
+# Deep-learning callers used for comparison (block B). Neither needs root:
+# Clair3 from bioconda (Illumina model shipped with the package) and the
+# official DeepVariant image run with udocker (no Docker/Apptainer needed).
+CLAIR3_ENV=${CLAIR3_ENV:-clair3}
+UDOCKER=${UDOCKER:-$HOME/.local/bin/udocker}
+DV_CONTAINER=${DV_CONTAINER:-dv}
+call_clair3() {
+  local c3
+  c3=$(conda run -n "$CLAIR3_ENV" bash -c 'echo $CONDA_PREFIX')
+  run conda run --no-capture-output -n "$CLAIR3_ENV" run_clair3.sh --bam_fn="$BAM" --ref_fn="$REF" \
+    --threads="$THREADS" --platform=ilmn --model_path="$c3/bin/models/ilmn" \
+    --output="$D/calls/clair3_out" --ctg_name="$REGION"
+  cp "$D/calls/clair3_out/merge_output.vcf.gz" "$D/calls/clair3.vcf.gz"
+}
+call_deepvariant() {
+  # paths inside the container: /work = repository root, /ref = REF directory
+  run "$UDOCKER" run -v "$PWD:/work" -v "$(dirname "$REF"):/ref" "$DV_CONTAINER" \
+    /opt/deepvariant/bin/run_deepvariant --model_type=WGS --ref="/ref/$(basename "$REF")" \
+    --reads="/work/$BAM" --regions="$REGION" --num_shards="$THREADS" \
+    --output_vcf="/work/$D/calls/deepvariant.vcf.gz" \
+    --intermediate_results_dir="/work/$D/calls/dv_tmp"
 }
 
 echo -e "\n### 2. Variant calling (raw, unfiltered)" >> "$NOTEBOOK"

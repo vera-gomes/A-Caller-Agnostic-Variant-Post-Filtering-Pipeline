@@ -586,8 +586,11 @@ def run_transfer(
     """Train on one caller (or all-but-one), test on another caller.
 
     ``sources`` restricts the training sources (caller names or
-    ``ALL_BUT_<caller>``); by default every single caller and every
-    leave-one-caller-out combination is used.
+    ``ALL_BUT_<caller>``) and can add groups written ``a+b+c``, trained on
+    those callers and tested on every caller outside the group (e.g. the
+    four callers of the study tested on a caller never seen in training);
+    by default every single caller and every leave-one-caller-out
+    combination is used.
 
     Training uses only records outside the held-out regions ``test_chroms``
     (chromosomes or ranges, see ``in_regions``) and testing only records
@@ -613,7 +616,13 @@ def run_transfer(
 
     parts = {c: split(t) for c, t in tables.items()}
     all_sources = [(c, [c]) for c in callers] + [(f"ALL_BUT_{c}", [o for o in callers if o != c]) for c in callers]
-    sources = [x for x in all_sources if not sources or x[0] in sources]
+    # "a+b+c": train on that group of callers, test on every caller outside it
+    groups = [(g, g.split("+")) for g in (sources or []) if "+" in g]
+    for g, members in groups:
+        unknown = [m for m in members if m not in tables]
+        if unknown:
+            raise ValueError(f"unknown callers in source {g!r}: {unknown}")
+    sources = [x for x in all_sources if not sources or x[0] in sources] + groups
     frames = []
     for source_name, source_callers in sources:
         train = pd.concat([parts[c][0] for c in source_callers], ignore_index=True)
@@ -623,7 +632,12 @@ def run_transfer(
         y_tr = train["LABEL"].to_numpy().astype(int)
         groups = genomic_groups(train, inner_splits, block_bp)
         vt_tr = train["VARTYPE"].astype(str).to_numpy()
-        targets = callers if not source_name.startswith("ALL_BUT_") else [source_name[len("ALL_BUT_"):]]
+        if source_name.startswith("ALL_BUT_"):
+            targets = [source_name[len("ALL_BUT_"):]]
+        elif "+" in source_name:
+            targets = [c for c in callers if c not in source_callers]
+        else:
+            targets = callers
         # One fit per distinct feature space among the targets.
         by_space: Dict[tuple, List[str]] = {}
         for target in targets:

@@ -419,3 +419,15 @@ def test_transfer_quantile_and_sources(data):
     assert set(pred["THRESHOLD"]) == {"inner_cv", "quantile"}
     m = summarize_transfer(pred)
     assert set(m["THRESHOLD"]) == {"inner_cv", "quantile"}
+
+
+def test_transfer_group_source_to_unseen_caller(data):
+    from capf.evaluation import run_transfer
+
+    _, tables = data
+    callers = sorted(tables)
+    group = "+".join(callers[:-1])
+    pred = run_transfer(tables, build_models({"enabled": ["LR"]}), ["chr20"], "harmonized", (0.99,),
+                        inner_splits=2, sources=[group])
+    assert set(pred["TRAIN_ON"]) == {group}
+    assert set(pred["CALLER"]) == {callers[-1]}
