@@ -386,7 +386,14 @@ def cmd_external(args) -> None:
             tr = tr[~in_regions(tr, args.test_chroms)].reset_index(drop=True)
             te = te[in_regions(te, args.test_chroms)].reset_index(drop=True)
         for fs in args.feature_sets or ["native", "agnostic"]:
-            cols = [c for c in feature_columns(tr, fs) if c in te.columns]
+            cols = feature_columns(tr, fs)
+            missing = [c for c in cols if c not in te.columns]
+            if missing:
+                # Silently dropping them would evaluate a different model from
+                # the one reported internally (e.g. test tables built without
+                # stratification columns).
+                raise SystemExit(f"{caller} / {fs}: test tables lack training features {missing}; "
+                                 "annotate them first (e.g. capf annotate-strat)")
             y = tr["LABEL"].to_numpy().astype(int)
             groups = genomic_groups(tr, ev.get("inner_splits", 3), ev.get("block_bp", 5_000_000))
             for name, model in models.items():
@@ -396,6 +403,7 @@ def cmd_external(args) -> None:
                 frame = te[ID_COLS].copy()
                 frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
                 frame["MODEL"], frame["FEATURE_SET"], frame["SCORE"] = name, fs, s
+                frame["N_FEATURES"] = len(cols)
                 for sv in ev.get("sensitivities", [0.9, 0.99, 0.999]):
                     frame[f"KEEP_{sv:g}"], _ = decide(
                         y, ref, tr["VARTYPE"].astype(str).to_numpy(), s,

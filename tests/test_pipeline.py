@@ -249,3 +249,30 @@ def test_evaluate_fp_ca_conventions(data, tmp_path):
     m = pd.read_csv(tmp_path / "ev" / "metrics.tsv", sep="\t")
     assert set(m["MODEL"]) - {"QUAL", "CALLER_FILTER", "HARD_FILTER"} == {"LR"}
     assert m.query("STRATUM == 'ALL'")["N"].iloc[0] == len(t) - n_ca
+
+
+def test_external_refuses_missing_features(data, tmp_path):
+    """Test tables without a training feature (e.g. no STRAT_ columns) must
+    stop the run instead of silently fitting a reduced model."""
+    import yaml
+
+    from capf.cli import main
+    from capf.table import write_table
+
+    _, tables = data
+    t = tables["gatk"]
+    tr, te = tmp_path / "tr.tsv.gz", tmp_path / "te.tsv.gz"
+    write_table(t, tr)
+    from capf.models import feature_columns
+
+    dropped = feature_columns(t, "agnostic_vcf")[-1]
+    write_table(t.drop(columns=[dropped]), te)
+    cfg = {"models": {"enabled": ["LR"]}, "evaluation": {"inner_splits": 2, "sensitivities": [0.99]}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    args = ["external", "--train", str(tr), "--config", str(cfg_path), "--feature-sets", "agnostic_vcf"]
+    with pytest.raises(SystemExit):
+        main(args + ["--test", str(te), "--out", str(tmp_path / "x1")])
+    main(args + ["--test", str(tr), "--out", str(tmp_path / "x2")])
+    m = pd.read_csv(tmp_path / "x2" / "external_metrics.tsv", sep="\t")
+    assert m["N_FEATURES"].notna().all()
