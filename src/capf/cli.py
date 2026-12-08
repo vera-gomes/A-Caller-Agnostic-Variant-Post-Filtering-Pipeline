@@ -323,6 +323,8 @@ def cmd_transfer(args) -> None:
     models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
     if ev.get("transfer_models"):
         models = {k: v for k, v in models.items() if k in ev["transfer_models"]}
+    if getattr(args, "models", None):
+        models = {k: v for k, v in models.items() if k in args.models}
     test_chroms = args.test_chroms or ev.get("test_chroms")
     if not test_chroms:
         raise SystemExit("transfer needs --test-chroms (chromosomes held out from training)")
@@ -345,7 +347,9 @@ def cmd_transfer(args) -> None:
         frames.append(run_transfer(tables, models, test_chroms, fs, ev.get("sensitivities", [0.9, 0.99, 0.999]),
                                    ev.get("inner_splits", 3), ev.get("block_bp", 5_000_000),
                                    cfg.get("random_state", 42), ev.get("max_train_rows"),
-                                   ev.get("threshold_by")))
+                                   ev.get("threshold_by"),
+                                   getattr(args, "thresholds", None) or ("inner_cv", "quantile"),
+                                   getattr(args, "sources", None)))
     pred = pd.concat(frames, ignore_index=True)
     del frames
     _save(pred, out / "transfer_predictions.tsv.gz")
@@ -424,6 +428,28 @@ def cmd_external(args) -> None:
 
             tr = tr[~in_regions(tr, args.test_chroms)].reset_index(drop=True)
             te = te[in_regions(te, args.test_chroms)].reset_index(drop=True)
+        y_tr_all = tr["LABEL"].to_numpy().astype(int)
+        vt_tr_all = tr["VARTYPE"].astype(str).to_numpy()
+        vt_te_all = te["VARTYPE"].astype(str).to_numpy()
+        by_all = ev.get("threshold_by")
+        # Untrained baselines: QUAL and external filters' scores present in
+        # both samples. "inner_cv" = threshold on the training sample's score.
+        for col in ["QUAL"] + [c for c in tr.columns if c.startswith("XSCORE_") and c in te.columns]:
+            a, b = tr[col].to_numpy(dtype=float), te[col].to_numpy(dtype=float)
+            if np.isnan(a).all() or np.isnan(b).all():
+                continue
+            low = np.nanmin(np.concatenate([a, b])) - 1
+            a, b = np.where(np.isnan(a), low, a), np.where(np.isnan(b), low, b)
+            for mode in [m for m in modes if m in ("inner_cv", "quantile")]:
+                rule = decide if mode == "inner_cv" else decide_quantile
+                frame = te[ID_COLS].copy()
+                frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
+                frame["MODEL"] = col.replace("XSCORE_", "")
+                frame["FEATURE_SET"], frame["SCORE"], frame["N_FEATURES"] = "baseline", b, 1
+                frame["THRESHOLD"] = mode
+                for sv in ev.get("sensitivities", [0.9, 0.99, 0.999]):
+                    frame[f"KEEP_{sv:g}"], _ = rule(y_tr_all, a, vt_tr_all, b, vt_te_all, sv, by_all)
+                frames.append(frame)
         for fs in args.feature_sets or ["native", "agnostic"]:
             cols = feature_columns(tr, fs)
             missing = [c for c in cols if c not in te.columns]
@@ -641,6 +667,46 @@ def cmd_annotate_strat(args) -> None:
         write_table(t, path)
 
 
+def cmd_annotate_score(args) -> None:
+    """Add scores of an external filter (e.g. VQSR VQSLOD, GATK CNN_1D/CNN_2D)
+    to existing tables as ``XSCORE_<TAG>`` columns.
+
+    The VCF must be split into biallelic records (``bcftools norm -m -any``)
+    and on the same reference as the tables; records are matched on
+    chromosome, position, REF and ALT. Calls absent from the VCF, or without
+    the tag, get NaN. ``XSCORE_`` columns are never model features; they
+    are evaluated as untrained baselines (``evaluate`` and ``external``).
+    """
+    import pysam
+
+    from .context import normalize_chrom
+    from .table import read_table, write_table
+
+    scores: Dict[str, Dict[tuple, float]] = {tag: {} for tag in args.tags}
+    with pysam.VariantFile(args.vcf) as vf:
+        for rec in vf:
+            if not rec.alts:
+                continue
+            key = (normalize_chrom(rec.chrom), rec.pos, rec.ref, rec.alts[0])
+            for tag in args.tags:
+                if tag in rec.info:
+                    v = rec.info[tag]
+                    v = v[0] if isinstance(v, tuple) else v
+                    if v is not None:
+                        scores[tag][key] = float(v)
+    for tag in args.tags:
+        log.info("%s: %d records with %s", args.vcf, len(scores[tag]), tag)
+    for path in args.tables:
+        t = read_table(path)
+        keys = list(zip(t["CHROM"].astype(str).map(normalize_chrom), t["POS"].astype(int),
+                        t["REF"].astype(str), t["ALT"].astype(str)))
+        for tag in args.tags:
+            col = f"XSCORE_{args.name or tag}" if len(args.tags) == 1 else f"XSCORE_{tag}"
+            t[col] = np.array([scores[tag].get(k, np.nan) for k in keys], dtype="float32")
+            log.info("%s: %s present for %.1f%% of calls", path, col, 100 * t[col].notna().mean())
+        write_table(t, path)
+
+
 def cmd_simulate(args) -> None:
     from .simulation import run_study, summarise
 
@@ -714,6 +780,11 @@ def main(argv: List[str] | None = None) -> None:
     t.add_argument("--test-chroms", nargs="+",
                    help="held-out chromosomes or ranges, e.g. 20 or 20:32000000-")
     t.add_argument("--feature-sets", nargs="+")
+    t.add_argument("--models", nargs="+", help="subset of the configured transfer models")
+    t.add_argument("--sources", nargs="+",
+                   help="training sources to run (caller names or ALL_BUT_<caller>); default all")
+    t.add_argument("--thresholds", nargs="+", choices=["inner_cv", "quantile"],
+                   help="threshold rules (default both)")
     t.add_argument("--config")
     t.add_argument("--out", required=True)
     t.set_defaults(func=cmd_transfer)
@@ -748,6 +819,13 @@ def main(argv: List[str] | None = None) -> None:
     r_.add_argument("--config", required=True)
     r_.add_argument("--out", required=True)
     r_.set_defaults(func=cmd_reassess)
+
+    asc = sub.add_parser("annotate-score", help="add an external filter's score (e.g. VQSLOD, CNN_2D) to tables")
+    asc.add_argument("--vcf", required=True, help="biallelic VCF with the score in INFO")
+    asc.add_argument("--tags", nargs="+", required=True, help="INFO tags to import")
+    asc.add_argument("--name", help="column suffix when importing a single tag")
+    asc.add_argument("--tables", nargs="+", required=True)
+    asc.set_defaults(func=cmd_annotate_score)
 
     lc = sub.add_parser("learning-curve", help="performance against training-set size")
     lc.add_argument("--tables", nargs="+", required=True)

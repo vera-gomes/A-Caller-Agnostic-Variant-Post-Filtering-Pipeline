@@ -364,3 +364,58 @@ def test_learning_curve_and_importance(data, tmp_path):
     fam = set(im.query("KIND == 'family'")["NAME"])
     assert "caller_score" in fam and "vcf_evidence" in fam
     assert feature_family("QUAL_RANK") == "caller_score" and feature_family("BAM_VAF") == "read_evidence"
+
+
+def test_annotate_score_and_external_baseline(data, tmp_path):
+    """An external filter's score is imported from a VCF, never used as a
+    feature, and evaluated as a baseline in evaluate and external."""
+    import yaml
+
+    from capf.cli import main
+    from capf.models import feature_columns
+    from capf.table import read_table, write_table
+
+    _, tables = data
+    t = tables["gatk"]
+    path = tmp_path / "gatk.tsv.gz"
+    write_table(t, path)
+    vcf = tmp_path / "x.vcf"
+    chrom = str(t["CHROM"].iloc[0])
+    with open(vcf, "w") as fh:
+        fh.write("##fileformat=VCFv4.2\n")
+        fh.write(f"##contig=<ID={chrom},length=100000000>\n")
+        fh.write('##INFO=<ID=VQSLOD,Number=1,Type=Float,Description="x">\n')
+        fh.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+        rows = t.sort_values("POS").head(len(t) // 2)
+        for r in rows.itertuples():
+            fh.write(f"{r.CHROM}\t{r.POS}\t.\t{r.REF}\t{r.ALT}\t.\t.\tVQSLOD={2.0 * r.LABEL - 1:.1f}\n")
+    main(["annotate-score", "--vcf", str(vcf), "--tags", "VQSLOD", "--tables", str(path)])
+    t2 = read_table(path)
+    assert t2["XSCORE_VQSLOD"].notna().sum() == len(rows)
+    assert not any(c.startswith("XSCORE_") for c in feature_columns(t2, "all"))
+    cfg = {"models": {"enabled": ["LR"]},
+           "evaluation": {"feature_sets": ["harmonized"], "n_splits": 2, "inner_splits": 2,
+                          "sensitivities": [0.9], "audit_sensitivity": 0.9, "n_boot": 10}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["evaluate", "--tables", str(path), "--config", str(cfg_path), "--out", str(tmp_path / "ev")])
+    m = pd.read_csv(tmp_path / "ev" / "metrics.tsv", sep="\t")
+    assert "VQSLOD" in set(m["MODEL"])
+    main(["external", "--train", str(path), "--test", str(path), "--config", str(cfg_path),
+          "--feature-sets", "harmonized", "--thresholds", "inner_cv", "quantile", "--out", str(tmp_path / "ex")])
+    e = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
+    assert {"VQSLOD", "QUAL"} <= set(e["MODEL"])
+
+
+def test_transfer_quantile_and_sources(data):
+    from capf.evaluation import run_transfer
+
+    _, tables = data
+    callers = sorted(tables)
+    pred = run_transfer(tables, build_models({"enabled": ["LR"]}), ["chr20"], "harmonized", (0.99,),
+                        inner_splits=2, sources=[f"ALL_BUT_{callers[0]}"])
+    assert set(pred["TRAIN_ON"]) == {f"ALL_BUT_{callers[0]}"}
+    assert set(pred["CALLER"]) == {callers[0]}
+    assert set(pred["THRESHOLD"]) == {"inner_cv", "quantile"}
+    m = summarize_transfer(pred)
+    assert set(m["THRESHOLD"]) == {"inner_cv", "quantile"}

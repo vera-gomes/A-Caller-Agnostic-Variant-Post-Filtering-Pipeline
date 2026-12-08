@@ -403,6 +403,22 @@ def baseline_oof(
                                          qual[test_idx], vt[test_idx], s, threshold_by)
         frames.append(f)
 
+        # External filters' scores (VQSLOD, CNN, ...): untrained baselines with
+        # thresholds learned on the training partition like QUAL. Calls the
+        # external filter did not score get the lowest score.
+        for col in [c for c in table.columns if c.startswith("XSCORE_")]:
+            raw = table[col].to_numpy(dtype=float)
+            if np.isnan(raw).all():
+                continue
+            xs = np.where(np.isnan(raw), np.nanmin(raw) - 1, raw)
+            f = base.copy()
+            f["MODEL"] = col[len("XSCORE_"):]
+            f["SCORE"] = xs[test_idx]
+            for s in sensitivities:
+                f[f"KEEP_{s:g}"], _ = decide(y[train_idx], xs[train_idx], vt[train_idx],
+                                             xs[test_idx], vt[test_idx], s, threshold_by)
+            frames.append(f)
+
         for name, keep in (("CALLER_FILTER", table["FILTER_PASS"].to_numpy()), ("HARD_FILTER", hard_keep)):
             f = base.copy()
             f["MODEL"] = name
@@ -564,8 +580,14 @@ def run_transfer(
     random_state: int = 42,
     max_train_rows: Optional[int] = None,
     threshold_by: Optional[str] = None,
+    threshold_modes: Sequence[str] = ("inner_cv", "quantile"),
+    sources: Optional[Sequence[str]] = None,
 ) -> pd.DataFrame:
     """Train on one caller (or all-but-one), test on another caller.
+
+    ``sources`` restricts the training sources (caller names or
+    ``ALL_BUT_<caller>``); by default every single caller and every
+    leave-one-caller-out combination is used.
 
     Training uses only records outside the held-out regions ``test_chroms``
     (chromosomes or ranges, see ``in_regions``) and testing only records
@@ -590,7 +612,8 @@ def run_transfer(
         return t[~is_test].reset_index(drop=True), t[is_test].reset_index(drop=True)
 
     parts = {c: split(t) for c, t in tables.items()}
-    sources = [(c, [c]) for c in callers] + [(f"ALL_BUT_{c}", [o for o in callers if o != c]) for c in callers]
+    all_sources = [(c, [c]) for c in callers] + [(f"ALL_BUT_{c}", [o for o in callers if o != c]) for c in callers]
+    sources = [x for x in all_sources if not sources or x[0] in sources]
     frames = []
     for source_name, source_callers in sources:
         train = pd.concat([parts[c][0] for c in source_callers], ignore_index=True)
@@ -614,16 +637,23 @@ def run_transfer(
                 for target in space_targets:
                     test = parts[target][1]
                     s_test = score(fitted, test[order])
-                    frame = test[ID_COLS].copy()
-                    frame["TRAIN_ON"] = source_name
-                    frame["MODEL"] = name
-                    frame["FEATURE_SET"] = feature_set
-                    frame["N_FEATURES"] = len(order)
-                    frame["SCORE"] = s_test
-                    for s in sensitivities:
-                        frame[f"KEEP_{s:g}"], _ = decide(y_tr, ref, vt_tr, s_test,
-                                                         test["VARTYPE"].astype(str).to_numpy(), s, threshold_by)
-                    frames.append(frame)
+                    vt_te = test["VARTYPE"].astype(str).to_numpy()
+                    # inner_cv: score threshold carried over from the source;
+                    # quantile: the source's removed fraction applied to the
+                    # target's own scores (label-free).
+                    for mode, rule in (("inner_cv", decide), ("quantile", decide_quantile)):
+                        if mode not in threshold_modes:
+                            continue
+                        frame = test[ID_COLS].copy()
+                        frame["TRAIN_ON"] = source_name
+                        frame["MODEL"] = name
+                        frame["FEATURE_SET"] = feature_set
+                        frame["N_FEATURES"] = len(order)
+                        frame["THRESHOLD"] = mode
+                        frame["SCORE"] = s_test
+                        for s in sensitivities:
+                            frame[f"KEEP_{s:g}"], _ = rule(y_tr, ref, vt_tr, s_test, vt_te, s, threshold_by)
+                        frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
 
