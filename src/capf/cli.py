@@ -33,6 +33,7 @@ from .evaluation import (
     precision_at_matched_recall,
     run_cv,
     run_transfer,
+    subsample_train,
     summarize,
     summarize_transfer,
 )
@@ -242,6 +243,7 @@ def cmd_evaluate(args) -> None:
         models = {k: v for k, v in models.items() if k in args.models}
     feature_sets = args.feature_sets or ev.get("feature_sets", ["native", "harmonized", "agnostic"])
     fp_ca = getattr(args, "fp_ca", "negative")
+    threshold_source = getattr(args, "threshold_source", None) or ev.get("threshold_source", "inner_cv")
     if fp_ca != "negative" and args.missed:
         log.warning("--fp-ca %s: end-to-end recall is not computed (benchmark FN counts assume "
                     "genotype-level matching)", fp_ca)
@@ -265,9 +267,10 @@ def cmd_evaluate(args) -> None:
         for fs in feature_sets:
             try:
                 oof, thr = run_cv(table, models, fs, splits, sens,
-                                  ev.get("threshold_source", "inner_cv"), ev.get("inner_splits", 3),
+                                  threshold_source, ev.get("inner_splits", 3),
                                   ev.get("block_bp", 5_000_000), cfg.get("random_state", 42),
-                                  ev.get("max_train_rows"), ev.get("threshold_by"))
+                                  ev.get("max_train_rows"), ev.get("threshold_by"),
+                                  ev.get("calibration_fraction", 0.2))
             except ValueError as err:
                 log.warning("%s / %s skipped: %s", caller, fs, err)
                 continue
@@ -303,7 +306,8 @@ def cmd_evaluate(args) -> None:
         _save(prespecified_contrasts(out / "stats", contrasts), out / "stats" / "contrasts.tsv")
     with open(out / "run_info.json", "w", encoding="utf-8") as fh:
         json.dump({"capf_version": __version__, "config": cfg, "tables": args.tables,
-                   "feature_sets": feature_sets, "models": list(models), "fp_ca": fp_ca}, fh, indent=2, default=str)
+                   "feature_sets": feature_sets, "models": list(models), "fp_ca": fp_ca,
+                   "threshold_source": threshold_source}, fh, indent=2, default=str)
 
 
 # ---------------------------------------------------------------------------
@@ -354,6 +358,35 @@ def cmd_transfer(args) -> None:
     _save(summarize_transfer(pred), out / "transfer_metrics.tsv")
 
 
+def shift_diagnostics(caller, fs, model, y_tr, ref, vt_tr, y_te, s_te, vt_te) -> List[Dict]:
+    """How the training (inner-CV) and test score distributions differ.
+
+    Uses test labels, so it is a diagnostic, not part of any decision rule:
+    false-call fraction, quantiles of the scores of true calls and of false
+    calls in each sample, and two-sample Kolmogorov-Smirnov statistics.
+    """
+    from scipy.stats import ks_2samp
+
+    rows = []
+    vt_tr, vt_te = np.asarray(vt_tr).astype(str), np.asarray(vt_te).astype(str)
+    for vt in ["ALL"] + sorted(set(vt_te)):
+        a = np.ones(len(y_tr), bool) if vt == "ALL" else vt_tr == vt
+        b = np.ones(len(y_te), bool) if vt == "ALL" else vt_te == vt
+        row = {"CALLER": caller, "FEATURE_SET": fs, "MODEL": model, "VARTYPE": vt,
+               "N_TRAIN": int(a.sum()), "N_TEST": int(b.sum()),
+               "FALSE_FRACTION_TRAIN": float((y_tr[a] == 0).mean()) if a.any() else np.nan,
+               "FALSE_FRACTION_TEST": float((y_te[b] == 0).mean()) if b.any() else np.nan}
+        for lab, name in ((1, "TRUE"), (0, "FALSE")):
+            ra, rb = ref[a][y_tr[a] == lab], s_te[b][y_te[b] == lab]
+            if len(ra) and len(rb):
+                for q in (0.01, 0.05, 0.5):
+                    row[f"{name}_Q{q:g}_TRAIN"] = float(np.quantile(ra, q))
+                    row[f"{name}_Q{q:g}_TEST"] = float(np.quantile(rb, q))
+                row[f"{name}_KS"] = float(ks_2samp(ra, rb).statistic)
+        rows.append(row)
+    return rows
+
+
 def cmd_external(args) -> None:
     """Train on every table of the training sample, test on the other sample.
 
@@ -369,8 +402,14 @@ def cmd_external(args) -> None:
     models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
     train = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.train)}
     test = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.test)}
-    from .evaluation import ID_COLS, decide, genomic_groups, inner_scores
+    from .evaluation import (ID_COLS, calibration_split, decide, decide_quantile, genomic_groups,
+                             inner_scores)
     from .models import feature_columns, fit_model, score
+
+    modes = getattr(args, "thresholds", None) or ["inner_cv"]
+    if getattr(args, "models", None):
+        models = {k: v for k, v in models.items() if k in args.models}
+    diag = []
 
     frames = []
     for caller in sorted(set(train) & set(test)):
@@ -396,20 +435,38 @@ def cmd_external(args) -> None:
                                  "annotate them first (e.g. capf annotate-strat)")
             y = tr["LABEL"].to_numpy().astype(int)
             groups = genomic_groups(tr, ev.get("inner_splits", 3), ev.get("block_bp", 5_000_000))
+            vt_tr = tr["VARTYPE"].astype(str).to_numpy()
+            vt_te = te["VARTYPE"].astype(str).to_numpy()
+            sens = ev.get("sensitivities", [0.9, 0.99, 0.999])
+            by = ev.get("threshold_by")
             for name, model in models.items():
                 fitted = fit_model(model, tr[cols], y, groups)
                 ref = inner_scores(model, tr[cols], y, groups, ev.get("inner_splits", 3), fitted=fitted)
                 s = score(fitted, te[cols])
-                frame = te[ID_COLS].copy()
-                frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
-                frame["MODEL"], frame["FEATURE_SET"], frame["SCORE"] = name, fs, s
-                frame["N_FEATURES"] = len(cols)
-                for sv in ev.get("sensitivities", [0.9, 0.99, 0.999]):
-                    frame[f"KEEP_{sv:g}"], _ = decide(
-                        y, ref, tr["VARTYPE"].astype(str).to_numpy(), s,
-                        te["VARTYPE"].astype(str).to_numpy(), sv, ev.get("threshold_by"))
-                frames.append(frame)
+                diag += shift_diagnostics(caller, fs, name, y, ref, vt_tr,
+                                          te["LABEL"].to_numpy().astype(int), s, vt_te)
+                runs = [("inner_cv", s, lambda sv, s=s, ref=ref: decide(y, ref, vt_tr, s, vt_te, sv, by)),
+                        ("quantile", s, lambda sv, s=s, ref=ref: decide_quantile(y, ref, vt_tr, s, vt_te, sv, by))]
+                if "conformal" in modes:
+                    is_cal = calibration_split(groups, ev.get("calibration_fraction", 0.2),
+                                               cfg.get("random_state", 42))
+                    f_c = fit_model(model, tr[cols][~is_cal], y[~is_cal], groups[~is_cal])
+                    ref_c, s_c = score(f_c, tr[cols][is_cal]), score(f_c, te[cols])
+                    runs.append(("conformal", s_c, lambda sv, s_c=s_c, ref_c=ref_c: decide(
+                        y[is_cal], ref_c, vt_tr[is_cal], s_c, vt_te, sv, by, conformal=True)))
+                for mode, sc, rule in runs:
+                    if mode not in modes:
+                        continue
+                    frame = te[ID_COLS].copy()
+                    frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
+                    frame["MODEL"], frame["FEATURE_SET"], frame["SCORE"] = name, fs, sc
+                    frame["N_FEATURES"] = len(cols)
+                    frame["THRESHOLD"] = mode
+                    for sv in sens:
+                        frame[f"KEEP_{sv:g}"], _ = rule(sv)
+                    frames.append(frame)
     pred = pd.concat(frames, ignore_index=True)
+    _save(pd.DataFrame(diag), out / "shift_diagnostics.tsv")
     _save(pred, out / "external_predictions.tsv.gz")
     _save(summarize_transfer(pred), out / "external_metrics.tsv")
 
@@ -507,6 +564,61 @@ def cmd_reassess(args) -> None:
                    "fp_ca": args.fp_ca, "tables": args.tables}, fh, indent=2, default=str)
 
 
+def _eval_setup(args):
+    cfg = _load_config(args.config)
+    ev = cfg.get("evaluation", {})
+    models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
+    if getattr(args, "models", None):
+        models = {k: v for k, v in models.items() if k in args.models}
+    return cfg, ev, models
+
+
+def cmd_learning_curve(args) -> None:
+    """Average precision for false calls against the amount of labelled
+    training data, with the leakage-controlled splits of ``evaluate``."""
+    from .extras import learning_curve
+
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg, ev, models = _eval_setup(args)
+    frames = []
+    for arg in args.tables:
+        table = _read_arg(arg)
+        splits = make_splits(table, ev.get("split", "group_kfold"), ev.get("n_splits", 5),
+                             ev.get("test_chroms"), ev.get("block_bp", 5_000_000))
+        if ev.get("max_train_rows"):
+            splits = [(subsample_train(tr, table["LABEL"].to_numpy().astype(int), ev["max_train_rows"],
+                                       cfg.get("random_state", 42)), te, f) for tr, te, f in splits]
+        frames.append(learning_curve(table, models, args.feature_sets, args.fractions,
+                                     args.repeats, splits, ev.get("seed", 123)))
+        del table
+    _save(pd.concat(frames, ignore_index=True), out / "learning_curve.tsv")
+
+
+def cmd_importance(args) -> None:
+    """Grouped and single-feature permutation importance on held-out folds."""
+    from .extras import permutation_importance
+
+    out = Path(args.out)
+    _setup_logging(out)
+    cfg, ev, models = _eval_setup(args)
+    name = args.model
+    frames = []
+    for arg in args.tables:
+        table = _read_arg(arg)
+        splits = make_splits(table, ev.get("split", "group_kfold"), ev.get("n_splits", 5),
+                             ev.get("test_chroms"), ev.get("block_bp", 5_000_000))
+        if ev.get("max_train_rows"):
+            splits = [(subsample_train(tr, table["LABEL"].to_numpy().astype(int), ev["max_train_rows"],
+                                       cfg.get("random_state", 42)), te, f) for tr, te, f in splits]
+        for fs in args.feature_sets:
+            imp = permutation_importance(table, models[name], fs, args.repeats, splits, ev.get("seed", 123))
+            imp.insert(2, "MODEL", name)
+            frames.append(imp)
+        del table
+    _save(pd.concat(frames, ignore_index=True), out / "importance.tsv")
+
+
 def cmd_annotate_strat(args) -> None:
     """Add (or replace) GIAB stratification columns in existing tables,
     without rebuilding them from the VCF and BAM."""
@@ -589,6 +701,8 @@ def main(argv: List[str] | None = None) -> None:
     e.add_argument("--missed", nargs="+", help="*.missed_by_caller.json, same order as --tables")
     e.add_argument("--feature-sets", nargs="+")
     e.add_argument("--models", nargs="+", help="subset of the configured models")
+    e.add_argument("--threshold-source", choices=["inner_cv", "conformal", "train"],
+                   help="how operating thresholds are learned (default: config, else inner_cv)")
     e.add_argument("--fp-ca", choices=["negative", "positive", "exclude"], default="negative",
                    help="label convention for allele-correct, genotype-wrong calls (vcfeval FP_CA)")
     e.add_argument("--config")
@@ -609,6 +723,9 @@ def main(argv: List[str] | None = None) -> None:
     x.add_argument("--test", nargs="+", required=True, help="tables of the test sample")
     x.add_argument("--test-chroms", nargs="+")
     x.add_argument("--feature-sets", nargs="+")
+    x.add_argument("--models", nargs="+", help="subset of the configured models")
+    x.add_argument("--thresholds", nargs="+", choices=["inner_cv", "quantile", "conformal"],
+                   help="threshold rules to compare (default: inner_cv)")
     x.add_argument("--config")
     x.add_argument("--out", required=True)
     x.set_defaults(func=cmd_external)
@@ -631,6 +748,25 @@ def main(argv: List[str] | None = None) -> None:
     r_.add_argument("--config", required=True)
     r_.add_argument("--out", required=True)
     r_.set_defaults(func=cmd_reassess)
+
+    lc = sub.add_parser("learning-curve", help="performance against training-set size")
+    lc.add_argument("--tables", nargs="+", required=True)
+    lc.add_argument("--feature-sets", nargs="+", default=["native", "agnostic"])
+    lc.add_argument("--fractions", nargs="+", type=float, default=[0.01, 0.05, 0.1, 0.25, 0.5, 1.0])
+    lc.add_argument("--repeats", type=int, default=3)
+    lc.add_argument("--models", nargs="+")
+    lc.add_argument("--config", required=True)
+    lc.add_argument("--out", required=True)
+    lc.set_defaults(func=cmd_learning_curve)
+
+    im = sub.add_parser("importance", help="permutation importance (features and feature families)")
+    im.add_argument("--tables", nargs="+", required=True)
+    im.add_argument("--feature-sets", nargs="+", default=["agnostic"])
+    im.add_argument("--model", default="LGB")
+    im.add_argument("--repeats", type=int, default=5)
+    im.add_argument("--config", required=True)
+    im.add_argument("--out", required=True)
+    im.set_defaults(func=cmd_importance)
 
     s_ = sub.add_parser("annotate-strat", help="add stratification columns to existing tables")
     s_.add_argument("--tables", nargs="+", required=True)

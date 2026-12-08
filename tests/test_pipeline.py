@@ -276,3 +276,91 @@ def test_external_refuses_missing_features(data, tmp_path):
     main(args + ["--test", str(tr), "--out", str(tmp_path / "x2")])
     m = pd.read_csv(tmp_path / "x2" / "external_metrics.tsv", sep="\t")
     assert m["N_FEATURES"].notna().all()
+
+
+def test_conformal_threshold_coverage():
+    """Split-conformal threshold: coverage >= target for exchangeable true
+    calls, averaged over many calibration/test draws."""
+    from capf.evaluation import threshold_at_sensitivity
+
+    rng = np.random.default_rng(0)
+    target, n_cal, hits = 0.9, 50, []
+    for _ in range(2000):
+        cal, new = rng.normal(size=n_cal), rng.normal()
+        t = threshold_at_sensitivity(np.ones(n_cal), cal, target, conformal=True)
+        hits.append(new >= t)
+    assert np.mean(hits) >= target - 0.01
+    # too few calibration positives for the target: keep everything
+    assert threshold_at_sensitivity(np.ones(10), rng.normal(size=10), 0.99, conformal=True) == -np.inf
+
+
+def test_quantile_rule_invariant_to_monotone_shift():
+    """Label-free quantile matching gives the same decisions after a
+    strictly increasing transformation of the test scores."""
+    from capf.evaluation import decide_quantile
+
+    rng = np.random.default_rng(1)
+    y = (rng.random(5000) > 0.03).astype(int)
+    ref = rng.normal(size=5000) + 2 * y
+    vt_tr = np.where(rng.random(5000) < 0.8, "SNP", "INDEL")
+    test = rng.normal(size=3000) + 2 * (rng.random(3000) > 0.03)
+    vt_te = np.where(rng.random(3000) < 0.8, "SNP", "INDEL")
+    k1, r1 = decide_quantile(y, ref, vt_tr, test, vt_te, 0.99, by="VARTYPE")
+    k2, _ = decide_quantile(y, ref, vt_tr, np.exp(3 * test) + 5, vt_te, 0.99, by="VARTYPE")
+    assert np.array_equal(k1, k2)
+    assert 0 < 1 - k1.mean() < 0.2 and set(r1) == {"SNP", "INDEL"}
+
+
+def test_evaluate_conformal_and_external_modes(data, tmp_path):
+    import yaml
+
+    from capf.cli import main
+    from capf.table import write_table
+
+    _, tables = data
+    path = tmp_path / "gatk.tsv.gz"
+    write_table(tables["gatk"], path)
+    cfg = {"models": {"enabled": ["LR"]},
+           "evaluation": {"feature_sets": ["harmonized"], "n_splits": 2, "inner_splits": 2,
+                          "sensitivities": [0.9], "audit_sensitivity": 0.9, "n_boot": 10,
+                          "threshold_by": "VARTYPE"}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["evaluate", "--tables", str(path), "--config", str(cfg_path),
+          "--threshold-source", "conformal", "--out", str(tmp_path / "ev")])
+    assert (tmp_path / "ev" / "metrics.tsv").exists()
+    main(["external", "--train", str(path), "--test", str(path), "--config", str(cfg_path),
+          "--feature-sets", "harmonized", "--thresholds", "inner_cv", "quantile", "conformal",
+          "--out", str(tmp_path / "ex")])
+    m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
+    assert set(m["THRESHOLD"]) == {"inner_cv", "quantile", "conformal"}
+    d = pd.read_csv(tmp_path / "ex" / "shift_diagnostics.tsv", sep="\t")
+    assert {"TRUE_KS", "FALSE_FRACTION_TEST"} <= set(d.columns)
+
+
+def test_learning_curve_and_importance(data, tmp_path):
+    import yaml
+
+    from capf.cli import main
+    from capf.extras import feature_family
+    from capf.table import write_table
+
+    _, tables = data
+    path = tmp_path / "bcftools.tsv.gz"
+    write_table(tables["bcftools"], path)
+    cfg = {"models": {"enabled": ["LR", "LGB"], "LGB": {"n_estimators": 20}},
+           "evaluation": {"n_splits": 2}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["learning-curve", "--tables", str(path), "--config", str(cfg_path), "--models", "LR",
+          "--feature-sets", "harmonized", "--fractions", "0.2", "1", "--repeats", "2",
+          "--out", str(tmp_path / "lc")])
+    lc = pd.read_csv(tmp_path / "lc" / "learning_curve.tsv", sep="\t")
+    assert len(lc) == 3 and lc["ARTEFACT_AP"].between(0, 1).all()
+    assert lc.query("FRACTION == 1")["N_TRAIN_MEAN"].iloc[0] > lc.query("FRACTION == 0.2")["N_TRAIN_MEAN"].max()
+    main(["importance", "--tables", str(path), "--config", str(cfg_path), "--model", "LGB",
+          "--feature-sets", "agnostic_vcf_rank", "--repeats", "2", "--out", str(tmp_path / "im")])
+    im = pd.read_csv(tmp_path / "im" / "importance.tsv", sep="\t")
+    fam = set(im.query("KIND == 'family'")["NAME"])
+    assert "caller_score" in fam and "vcf_evidence" in fam
+    assert feature_family("QUAL_RANK") == "caller_score" and feature_family("BAM_VAF") == "read_evidence"

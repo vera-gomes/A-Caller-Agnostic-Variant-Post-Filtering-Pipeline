@@ -131,14 +131,54 @@ def subsample_train(idx: np.ndarray, y: np.ndarray, max_rows: Optional[int], see
 # ---------------------------------------------------------------------------
 
 
-def threshold_at_sensitivity(y: np.ndarray, scores: np.ndarray, sensitivity: float) -> float:
+def threshold_at_sensitivity(y: np.ndarray, scores: np.ndarray, sensitivity: float,
+                             conformal: bool = False) -> float:
     """Largest threshold t such that a fraction >= ``sensitivity`` of the
-    positives have score >= t."""
-    pos = np.sort(scores[np.asarray(y) == 1])[::-1]
+    positives have score >= t.
+
+    ``conformal=True`` uses the split-conformal order statistic: with n
+    calibration positives, t is the ceil((n+1) * sensitivity)-th largest
+    score. If calibration and test true calls are exchangeable and scored by
+    the same fitted model, P(score >= t) >= sensitivity for a new true call
+    (Vovk et al. 2005; Lei et al. 2018). When (n+1) * sensitivity > n no
+    finite threshold has the guarantee and every call is kept.
+    """
+    pos = np.sort(np.asarray(scores)[np.asarray(y) == 1])[::-1]
     if len(pos) == 0:
         return float("nan")
+    if conformal:
+        k = int(np.ceil((len(pos) + 1) * sensitivity)) - 1
+        if k >= len(pos):
+            return float("-inf")
+        return float(pos[k])
     k = max(int(np.ceil(sensitivity * len(pos))) - 1, 0)
     return float(pos[k])
+
+
+def calibration_split(groups: np.ndarray, fraction: float = 0.2, seed: int = 42) -> np.ndarray:
+    """Boolean mask of training rows held out for calibration.
+
+    Whole genomic groups (chromosomes or blocks) are assigned to the
+    calibration set, so that calibration and test calls are not neighbours
+    of the calls the model was fitted on.
+    """
+    groups = np.asarray(groups).astype(str)
+    uniq = np.unique(groups)
+    if len(uniq) < 2:
+        rng = np.random.default_rng(seed)
+        return rng.random(len(groups)) < fraction
+    rng = np.random.default_rng(seed)
+    order = rng.permutation(uniq)
+    sizes = pd.Series(groups).value_counts()
+    chosen, total = [], 0
+    for g in order:
+        if total >= fraction * len(groups):
+            break
+        chosen.append(g)
+        total += sizes[g]
+    if len(chosen) == len(uniq):
+        chosen = chosen[:-1]
+    return np.isin(groups, chosen)
 
 
 def _threshold_model(model, fitted):
@@ -166,7 +206,7 @@ MIN_POSITIVES_PER_GROUP = 50
 
 
 def decide(y_tr, ref_scores, groups_tr, test_scores, groups_te, sensitivity: float,
-           by: Optional[str] = None) -> Tuple[np.ndarray, Dict[str, float]]:
+           by: Optional[str] = None, conformal: bool = False) -> Tuple[np.ndarray, Dict[str, float]]:
     """Keep/remove decisions on test records with thresholds learned on
     training records.
 
@@ -177,7 +217,7 @@ def decide(y_tr, ref_scores, groups_tr, test_scores, groups_te, sensitivity: flo
     """
     y_tr = np.asarray(y_tr)
     test_scores = np.asarray(test_scores)
-    global_t = threshold_at_sensitivity(y_tr, ref_scores, sensitivity)
+    global_t = threshold_at_sensitivity(y_tr, ref_scores, sensitivity, conformal)
     if by is None:
         return (test_scores >= global_t).astype(int), {"ALL": global_t}
     groups_tr = np.asarray(groups_tr).astype(str)
@@ -186,11 +226,44 @@ def decide(y_tr, ref_scores, groups_tr, test_scores, groups_te, sensitivity: flo
     used: Dict[str, float] = {}
     for g in np.unique(groups_te):
         in_tr = groups_tr == g
-        t = (threshold_at_sensitivity(y_tr[in_tr], np.asarray(ref_scores)[in_tr], sensitivity)
+        t = (threshold_at_sensitivity(y_tr[in_tr], np.asarray(ref_scores)[in_tr], sensitivity, conformal)
              if (y_tr[in_tr] == 1).sum() >= MIN_POSITIVES_PER_GROUP else global_t)
         sel = groups_te == g
         keep[sel] = (test_scores[sel] >= t).astype(int)
         used[g] = t
+    return keep, used
+
+
+def decide_quantile(y_tr, ref_scores, groups_tr, test_scores, groups_te, sensitivity: float,
+                    by: Optional[str] = None) -> Tuple[np.ndarray, Dict[str, float]]:
+    """Label-free transfer of an operating point to a new sample.
+
+    The threshold learned on the training data at the target sensitivity
+    removes a fraction r of *all* training calls (true and false). On the
+    test sample, the same fraction r of calls with the lowest scores is
+    removed, using only the test scores (no test labels). This is the
+    within-sample rank transformation applied to the operating point: it is
+    invariant to monotone shifts of the score distribution between samples
+    and exact when the composition of true and false calls is the same.
+    """
+    y_tr = np.asarray(y_tr)
+    ref_scores = np.asarray(ref_scores)
+    test_scores = np.asarray(test_scores)
+    gtr = np.asarray(groups_tr).astype(str) if by else np.full(len(y_tr), "ALL")
+    gte = np.asarray(groups_te).astype(str) if by else np.full(len(test_scores), "ALL")
+    keep = np.ones(len(test_scores), dtype=int)
+    used: Dict[str, float] = {}
+    for g in np.unique(gte):
+        in_tr = gtr == g
+        if (y_tr[in_tr] == 1).sum() < MIN_POSITIVES_PER_GROUP:
+            in_tr = np.ones(len(y_tr), dtype=bool)
+        t = threshold_at_sensitivity(y_tr[in_tr], ref_scores[in_tr], sensitivity)
+        removed = float((ref_scores[in_tr] < t).mean())
+        sel = gte == g
+        if sel.sum() and removed > 0:
+            cut = np.quantile(test_scores[sel], removed)
+            keep[sel] = (test_scores[sel] > cut).astype(int)
+        used[g] = removed
     return keep, used
 
 
@@ -232,8 +305,16 @@ def run_cv(
     random_state: int = 42,
     max_train_rows: Optional[int] = None,
     threshold_by: Optional[str] = None,
+    calibration_fraction: float = 0.2,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Out-of-fold scores and train-derived thresholds for every model.
+
+    ``threshold_source``: ``inner_cv`` (thresholds from inner cross-validated
+    scores; the final model is fitted on the whole training partition),
+    ``train`` (in-sample scores; biased, for comparison only) or
+    ``conformal`` (split conformal: the model is fitted on part of the
+    training partition and thresholds come from the held-out calibration
+    groups, scored by that same model, with the finite-sample correction).
 
     Returns ``(oof, thresholds)``. ``oof`` has one row per (variant, model)
     with the score, the fold and, for each target sensitivity ``s``, the
@@ -254,14 +335,21 @@ def run_cv(
         for name, model in models.items():
             log.info("[%s] %s | %s | train=%d test=%d", feature_set, fold, name,
                      len(train_idx), len(test_idx))
-            fitted = fit_model(model, X.iloc[train_idx], y[train_idx], groups_all[train_idx])
+            ref_idx = train_idx
+            if threshold_source == "conformal":
+                is_cal = calibration_split(groups_all[train_idx], calibration_fraction, random_state)
+                fit_idx, ref_idx = train_idx[~is_cal], train_idx[is_cal]
+                fitted = fit_model(model, X.iloc[fit_idx], y[fit_idx], groups_all[fit_idx])
+                ref_scores = score(fitted, X.iloc[ref_idx])
+            else:
+                fitted = fit_model(model, X.iloc[train_idx], y[train_idx], groups_all[train_idx])
             test_scores = score(fitted, X.iloc[test_idx])
             if threshold_source == "inner_cv":
                 ref_scores = inner_scores(model, X.iloc[train_idx], y[train_idx],
                                           groups_all[train_idx], inner_splits, random_state, fitted)
             elif threshold_source == "train":
                 ref_scores = score(fitted, X.iloc[train_idx])
-            else:
+            elif threshold_source != "conformal":
                 raise ValueError(threshold_source)
             frame = table.iloc[test_idx][ID_COLS + strat_cols].copy()
             frame["MODEL"] = name
@@ -270,8 +358,8 @@ def run_cv(
             frame["SCORE"] = test_scores
             vt = table["VARTYPE"].astype(str).to_numpy()
             for s in sensitivities:
-                keep, used = decide(y[train_idx], ref_scores, vt[train_idx], test_scores,
-                                    vt[test_idx], s, threshold_by)
+                keep, used = decide(y[ref_idx], ref_scores, vt[ref_idx], test_scores,
+                                    vt[test_idx], s, threshold_by, threshold_source == "conformal")
                 frame[f"KEEP_{s:g}"] = keep
                 for g, t in used.items():
                     thr_rows.append({"MODEL": name, "FEATURE_SET": feature_set, "FOLD": fold,
@@ -541,7 +629,7 @@ def run_transfer(
 
 PRED_DTYPES = {"TRAIN_ON": "category", "CALLER": "category", "FEATURE_SET": "category",
                "MODEL": "category", "VARTYPE": "category", "LABEL": "int8", "SCORE": "float32",
-               "N_FEATURES": "int16"}
+               "N_FEATURES": "int16", "THRESHOLD": "category"}
 
 
 def read_predictions(path) -> pd.DataFrame:
@@ -557,12 +645,15 @@ def read_predictions(path) -> pd.DataFrame:
 def summarize_transfer(pred: pd.DataFrame) -> pd.DataFrame:
     keep_cols = [c for c in pred.columns if c.startswith("KEEP_")]
     rows = []
-    for (train_on, target, fs, model), g in pred.groupby(["TRAIN_ON", "CALLER", "FEATURE_SET", "MODEL"], observed=True):
+    if "THRESHOLD" not in pred.columns:
+        pred = pred.assign(THRESHOLD="inner_cv")
+    for (train_on, target, fs, model, thr), g in pred.groupby(
+            ["TRAIN_ON", "CALLER", "FEATURE_SET", "MODEL", "THRESHOLD"], observed=True):
         y, s = g["LABEL"].to_numpy(), g["SCORE"].to_numpy()
         for vt, gg in [("ALL", g)] + list(g.groupby("VARTYPE", observed=True)):
             yy, ss = gg["LABEL"].to_numpy(), gg["SCORE"].to_numpy()
             base = {"TRAIN_ON": train_on, "TEST_ON": target, "FEATURE_SET": fs, "MODEL": model,
-                    "VARTYPE": vt, "N": len(gg),
+                    "THRESHOLD": thr, "VARTYPE": vt, "N": len(gg),
                     "N_FEATURES": int(g["N_FEATURES"].iloc[0]) if "N_FEATURES" in g else None,
                     "ROC_AUC": _safe_auc(yy, ss, roc_auc_score),
                     "PR_AUC": _safe_auc(yy, ss, average_precision_score),
