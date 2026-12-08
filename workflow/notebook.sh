@@ -107,7 +107,11 @@ PY
 }
 
 run() {
-  local start end status
+  # Runs a command and logs it. Never changes the caller's shell options:
+  # a failing command is recorded with its exit status and returned, but it
+  # does not close an interactive shell (or the tmux session it runs in).
+  local start end status had_e=""
+  [[ $- == *e* ]] && had_e=1
   start=$(date +%s)
   {
     echo
@@ -126,7 +130,7 @@ run() {
   set +e
   "$@"
   status=$?
-  set -e
+  [[ -n "$had_e" ]] && set -e
   end=$(date +%s)
   echo "- finished: $(date '+%Y-%m-%d %H:%M:%S'), duration $(( (end - start) / 60 )) min $(( (end - start) % 60 )) s, exit status $status" >> "$NOTEBOOK"
   return $status

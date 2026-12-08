@@ -3,7 +3,7 @@
 # blocoB_setup.sh — prepare the comparison with existing filters and callers
 #
 #   1. VQSR resources (Broad hg38 bundle, HTTPS) for GATK VariantRecalibrator
-#   2. GATK CNN filters: short test of CNNScoreVariants and NVScoreVariants
+#   2. GATK CNN filter: short test of NVScoreVariants (1D and 2D)
 #      on 1 Mb of the HG001 chr20 GATK calls (they need a Python environment
 #      that the bioconda GATK package may not provide)
 #   3. Clair3 (Illumina model) in its own conda environment, short test
@@ -58,12 +58,14 @@ done
 } >> "$NOTEBOOK"
 
 # --- 2. GATK CNN filters -----------------------------------------------------
+# CNNScoreVariants was removed in GATK 4.6.1.0; NVScoreVariants is the
+# official replacement ("virtually identical results"). 1D: VCF annotations
+# and reference; 2D: also the read pileup (BAM).
 GV="$D1/norm/gatk.vcf.gz"
-run bash -c "gatk CNNScoreVariants -V '$GV' -R '$REF' -L '$TEST_REGION' -O '$T/cnn1d.vcf.gz' > '$T/cnn1d.log' 2>&1"
-run bash -c "gatk CNNScoreVariants -V '$GV' -R '$REF' -I '$D1/bam/HG001.chr20.bam' --tensor-type read_tensor -L '$TEST_REGION' -O '$T/cnn2d.vcf.gz' > '$T/cnn2d.log' 2>&1"
 run bash -c "gatk NVScoreVariants -V '$GV' -R '$REF' -L '$TEST_REGION' -O '$T/nv1d.vcf.gz' > '$T/nv1d.log' 2>&1"
-for l in cnn1d cnn2d nv1d; do
-  { echo; echo "$l (last lines):"; echo '```'; tail -n 4 "$T/$l.log"; echo '```'; } >> "$NOTEBOOK"
+run bash -c "gatk NVScoreVariants -V '$GV' -R '$REF' -I '$D1/bam/HG001.chr20.bam' --tensor-type read_tensor -L '$TEST_REGION' -O '$T/nv2d.vcf.gz' > '$T/nv2d.log' 2>&1"
+for l in nv1d nv2d; do
+  { echo; echo "$l (last lines):"; echo '```'; tail -n 6 "$T/$l.log"; echo '```'; } >> "$NOTEBOOK"
 done
 
 # --- 3. Clair3 ---------------------------------------------------------------
