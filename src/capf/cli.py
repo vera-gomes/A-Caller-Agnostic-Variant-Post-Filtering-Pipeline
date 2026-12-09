@@ -39,7 +39,7 @@ from .evaluation import (
 )
 from .models import build_models
 from .stats import paired_bootstrap, pairwise_tests, wide_by_model
-from .table import build_table, count_baseline, read_table, save_json, write_table
+from .table import build_table, compact, count_baseline, read_table, save_json, write_table
 
 log = logging.getLogger("capf")
 
@@ -404,8 +404,17 @@ def cmd_external(args) -> None:
     cfg = _load_config(args.config)
     ev = cfg.get("evaluation", {})
     models = build_models(cfg.get("models"), random_state=cfg.get("random_state", 42))
-    train = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.train)}
-    test = {str(t["CALLER"].iloc[0]): t for t in (_read_arg(p) for p in args.test)}
+    def by_caller(paths):
+        # Several tables of the same caller (e.g. two training individuals)
+        # are stacked; columns missing from one of them are filled with NaN.
+        groups: Dict[str, List[pd.DataFrame]] = {}
+        for t in (_read_arg(p) for p in paths):
+            groups.setdefault(str(t["CALLER"].iloc[0]), []).append(t)
+        return {c: (ts[0] if len(ts) == 1 else compact(pd.concat(ts, ignore_index=True)))
+                for c, ts in groups.items()}
+
+    train = by_caller(args.train)
+    test = by_caller(args.test)
     from .evaluation import (ID_COLS, calibration_split, decide, decide_quantile, genomic_groups,
                              inner_scores)
     from .models import feature_columns, fit_model, score
@@ -430,6 +439,7 @@ def cmd_external(args) -> None:
 
             tr = tr[~in_regions(tr, args.test_chroms)].reset_index(drop=True)
             te = te[in_regions(te, args.test_chroms)].reset_index(drop=True)
+        train_name = ("+".join(sorted(tr["SAMPLE"].astype(str).unique())) if "SAMPLE" in tr else "train")
         y_tr_all = tr["LABEL"].to_numpy().astype(int)
         vt_tr_all = tr["VARTYPE"].astype(str).to_numpy()
         vt_te_all = te["VARTYPE"].astype(str).to_numpy()
@@ -442,10 +452,13 @@ def cmd_external(args) -> None:
                 continue
             low = np.nanmin(np.concatenate([a, b])) - 1
             a, b = np.where(np.isnan(a), low, a), np.where(np.isnan(b), low, b)
+            binary = set(np.unique(tr[col].dropna())) <= {0.0, 1.0} and col != "QUAL"
             for mode in [m for m in modes if m in ("inner_cv", "quantile")]:
                 rule = decide if mode == "inner_cv" else decide_quantile
+                if binary:  # a filter decision (e.g. PASS): its own operating point
+                    rule = (lambda y_, a_, g1, b_, g2, sv, by_: ((b_ >= 1).astype(int), {}))
                 frame = te[ID_COLS].copy()
-                frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
+                frame["TRAIN_ON"] = f"{train_name}:{caller}"
                 frame["MODEL"] = col.replace("XSCORE_", "")
                 frame["FEATURE_SET"], frame["SCORE"], frame["N_FEATURES"] = "baseline", b, 1
                 frame["THRESHOLD"] = mode
@@ -486,7 +499,7 @@ def cmd_external(args) -> None:
                     if mode not in modes:
                         continue
                     frame = te[ID_COLS].copy()
-                    frame["TRAIN_ON"] = f"{tr['SAMPLE'].iloc[0] if 'SAMPLE' in tr else 'train'}:{caller}"
+                    frame["TRAIN_ON"] = f"{train_name}:{caller}"
                     frame["MODEL"], frame["FEATURE_SET"], frame["SCORE"] = name, fs, sc
                     frame["N_FEATURES"] = len(cols)
                     frame["THRESHOLD"] = mode
@@ -684,26 +697,32 @@ def cmd_annotate_score(args) -> None:
     from .context import normalize_chrom
     from .table import read_table, write_table
 
-    scores: Dict[str, Dict[tuple, float]] = {tag: {} for tag in args.tags}
+    tags = list(args.tags or []) + (["PASS"] if args.filter_pass else [])
+    if not tags:
+        raise SystemExit("give --tags and/or --filter-pass")
+    scores: Dict[str, Dict[tuple, float]] = {tag: {} for tag in tags}
     with pysam.VariantFile(args.vcf) as vf:
         for rec in vf:
             if not rec.alts:
                 continue
             key = (normalize_chrom(rec.chrom), rec.pos, rec.ref, rec.alts[0])
-            for tag in args.tags:
+            if args.filter_pass:
+                flt = list(rec.filter.keys())
+                scores["PASS"][key] = 1.0 if (not flt or flt == ["PASS"]) else 0.0
+            for tag in args.tags or []:
                 if tag in rec.info:
                     v = rec.info[tag]
                     v = v[0] if isinstance(v, tuple) else v
                     if v is not None:
                         scores[tag][key] = float(v)
-    for tag in args.tags:
+    for tag in tags:
         log.info("%s: %d records with %s", args.vcf, len(scores[tag]), tag)
     for path in args.tables:
         t = read_table(path)
         keys = list(zip(t["CHROM"].astype(str).map(normalize_chrom), t["POS"].astype(int),
                         t["REF"].astype(str), t["ALT"].astype(str)))
-        for tag in args.tags:
-            col = f"XSCORE_{args.name or tag}" if len(args.tags) == 1 else f"XSCORE_{tag}"
+        for tag in tags:
+            col = f"XSCORE_{args.name or tag}" if len(tags) == 1 else f"XSCORE_{tag}"
             t[col] = np.array([scores[tag].get(k, np.nan) for k in keys], dtype="float32")
             log.info("%s: %s present for %.1f%% of calls", path, col, 100 * t[col].notna().mean())
         write_table(t, path)
@@ -826,7 +845,9 @@ def main(argv: List[str] | None = None) -> None:
 
     asc = sub.add_parser("annotate-score", help="add an external filter's score (e.g. VQSLOD, CNN_2D) to tables")
     asc.add_argument("--vcf", required=True, help="biallelic VCF with the score in INFO")
-    asc.add_argument("--tags", nargs="+", required=True, help="INFO tags to import")
+    asc.add_argument("--tags", nargs="+", help="INFO tags to import")
+    asc.add_argument("--filter-pass", action="store_true",
+                     help="also import the FILTER decision (1 = PASS) as a fixed keep rule")
     asc.add_argument("--name", help="column suffix when importing a single tag")
     asc.add_argument("--tables", nargs="+", required=True)
     asc.set_defaults(func=cmd_annotate_score)

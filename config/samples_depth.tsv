@@ -1,0 +1,3 @@
+sample	bam_url	fraction	truth_vcf	truth_bed
+HG002_30x	results/HG002/chr20/bam/HG002.chr20.bam	0.667	/home/ceaul/postfilter/data/giab/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz	/home/ceaul/postfilter/data/giab/HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed
+HG002_15x	results/HG002/chr20/bam/HG002.chr20.bam	0.333	/home/ceaul/postfilter/data/giab/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz	/home/ceaul/postfilter/data/giab/HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed

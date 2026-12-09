@@ -414,9 +414,15 @@ def baseline_oof(
             f = base.copy()
             f["MODEL"] = col[len("XSCORE_"):]
             f["SCORE"] = xs[test_idx]
+            binary = set(np.unique(raw[~np.isnan(raw)])) <= {0.0, 1.0}
             for s in sensitivities:
-                f[f"KEEP_{s:g}"], _ = decide(y[train_idx], xs[train_idx], vt[train_idx],
-                                             xs[test_idx], vt[test_idx], s, threshold_by)
+                if binary:
+                    # a filter decision (e.g. VQSR PASS): its own operating
+                    # point, the same at every target sensitivity
+                    f[f"KEEP_{s:g}"] = (xs[test_idx] >= 1).astype(int)
+                else:
+                    f[f"KEEP_{s:g}"], _ = decide(y[train_idx], xs[train_idx], vt[train_idx],
+                                                 xs[test_idx], vt[test_idx], s, threshold_by)
             frames.append(f)
 
         for name, keep in (("CALLER_FILTER", table["FILTER_PASS"].to_numpy()), ("HARD_FILTER", hard_keep)):

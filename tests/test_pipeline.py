@@ -452,3 +452,30 @@ def test_external_fp_ca_exclude(data, tmp_path):
     m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
     n_ca = int((t["ENGINE_CALL"].astype(str) == "FP_CA").sum())
     assert m.query("VARTYPE == 'ALL'")["N"].iloc[0] == len(t) - n_ca
+
+
+def test_external_two_training_samples_and_pass_rule(data, tmp_path):
+    """Leave-one-individual-out: two training tables of the same caller are
+    stacked; a binary external score is used as a fixed keep rule."""
+    import yaml
+
+    from capf.cli import main
+    from capf.table import write_table
+
+    _, tables = data
+    t = tables["gatk"].copy()
+    t["XSCORE_VQSR_PASS"] = (t["LABEL"] == 1).astype(float)
+    a, b = t.copy(), t.copy()
+    a["SAMPLE"], b["SAMPLE"] = "S1", "S2"
+    pa, pb = tmp_path / "a.tsv.gz", tmp_path / "b.tsv.gz"
+    write_table(a, pa)
+    write_table(b, pb)
+    cfg = {"models": {"enabled": ["LR"]}, "evaluation": {"inner_splits": 2, "sensitivities": [0.9]}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["external", "--train", str(pa), str(pb), "--test", str(pa), "--config", str(cfg_path),
+          "--feature-sets", "harmonized", "--thresholds", "inner_cv", "quantile", "--out", str(tmp_path / "ex")])
+    m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
+    assert m["TRAIN_ON"].str.startswith("S1+S2").all()
+    p = m.query("MODEL == 'VQSR_PASS' and VARTYPE == 'ALL'")
+    assert (p["FP_REMOVED"] == 1).all() and (p["FILTER_RECALL"] == 1).all()
