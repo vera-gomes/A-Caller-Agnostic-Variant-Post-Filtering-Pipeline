@@ -418,6 +418,8 @@ def cmd_external(args) -> None:
     frames = []
     for caller in sorted(set(train) & set(test)):
         tr, te = train[caller], test[caller]
+        if getattr(args, "fp_ca", "negative") != "negative":
+            tr, te = apply_fp_ca(tr, args.fp_ca), apply_fp_ca(te, args.fp_ca)
         from .evaluation import subsample_train
 
         keep = subsample_train(np.arange(len(tr)), tr["LABEL"].to_numpy().astype(int),
@@ -795,6 +797,8 @@ def main(argv: List[str] | None = None) -> None:
     x.add_argument("--test-chroms", nargs="+")
     x.add_argument("--feature-sets", nargs="+")
     x.add_argument("--models", nargs="+", help="subset of the configured models")
+    x.add_argument("--fp-ca", choices=["negative", "positive", "exclude"], default="negative",
+                   help="label convention for genotype-only errors, applied to both samples")
     x.add_argument("--thresholds", nargs="+", choices=["inner_cv", "quantile", "conformal"],
                    help="threshold rules to compare (default: inner_cv)")
     x.add_argument("--config")

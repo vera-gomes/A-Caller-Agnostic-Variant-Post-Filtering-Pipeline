@@ -431,3 +431,24 @@ def test_transfer_group_source_to_unseen_caller(data):
                         inner_splits=2, sources=[group])
     assert set(pred["TRAIN_ON"]) == {group}
     assert set(pred["CALLER"]) == {callers[-1]}
+
+
+
+def test_external_fp_ca_exclude(data, tmp_path):
+    import yaml
+
+    from capf.cli import main
+    from capf.table import write_table
+
+    _, tables = data
+    t = tables["gatk"]
+    path = tmp_path / "gatk.tsv.gz"
+    write_table(t, path)
+    cfg = {"models": {"enabled": ["LR"]}, "evaluation": {"inner_splits": 2, "sensitivities": [0.9]}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["external", "--train", str(path), "--test", str(path), "--config", str(cfg_path),
+          "--feature-sets", "harmonized", "--fp-ca", "exclude", "--out", str(tmp_path / "ex")])
+    m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
+    n_ca = int((t["ENGINE_CALL"].astype(str) == "FP_CA").sum())
+    assert m.query("VARTYPE == 'ALL'")["N"].iloc[0] == len(t) - n_ca

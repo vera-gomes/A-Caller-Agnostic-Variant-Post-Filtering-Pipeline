@@ -2,9 +2,11 @@
 # =============================================================================
 # run_blocoB.sh — comparison with existing filters and deep-learning callers
 #
-# Stages (STAGES="vqsr nv dlcall analysis" by default; each can be rerun):
+# Stages (STAGES="vqsr nvwgs nv dlcall analysis" by default; each can be rerun):
 #   vqsr      GATK VQSR on the genome-wide GATK call set (HG001); VQSLOD is
 #             added to the genome-wide GATK tables as an untrained baseline
+#   nvwgs     NVScoreVariants 1D (VCF and reference only; no BAM is available
+#             genome-wide) on the same call set; CNN_1D added to the tables
 #   nv        GATK NVScoreVariants (replacement of CNNScoreVariants) 1D and
 #             2D on the chr20 GATK calls of HG001, HG002 and HG005; CNN_1D and
 #             CNN_2D are added to the chr20 GATK tables
@@ -27,7 +29,7 @@ export STRAT_DIR=${STRAT_DIR:-$DATA/strat}
 WGS_DIR=${WGS_DIR:-$DATA/wgs}
 RES=${RES:-$DATA/vqsr}
 export THREADS=${THREADS:-8}
-STAGES=${STAGES:-"vqsr nv dlcall analysis"}
+STAGES=${STAGES:-"vqsr nvwgs nv dlcall analysis"}
 DL_SAMPLES=${DL_SAMPLES:-"HG001 HG002"}
 GATK_PY=${GATK_PY:-$(conda run -n gatk bash -c 'echo $CONDA_PREFIX' 2>/dev/null)/bin}
 B=results/blocoB
@@ -76,6 +78,18 @@ if has vqsr; then
     -O "$V/vqsr.vcf.gz"
   run bash -c "set -o pipefail; bcftools norm -f '$REF' -m -any --check-ref s '$V/vqsr.vcf.gz' -Oz -o '$V/vqsr.norm.vcf.gz'"
   run capf annotate-score --vcf "$V/vqsr.norm.vcf.gz" --tags VQSLOD --tables results/WGS/tables/gatk.chr*.tsv.gz
+fi
+
+# --- nvwgs --------------------------------------------------------------------
+if has nvwgs; then
+  nb_section "Bloco B — NVScoreVariants 1D no genoma completo (GATK, HG001)"
+  V=$B/vqsr; N=$B/nv/WGS; mkdir -p "$N"
+  [[ -s $V/input.vcf.gz.tbi ]] || { echo "run the vqsr stage first (input.vcf.gz)" >&2; exit 1; }
+  if [[ ! -s $N/1d.vcf.gz ]]; then
+    run bash -c "PATH='$GATK_PY':\$PATH gatk NVScoreVariants -V '$V/input.vcf.gz' -R '$REF' -O '$N/1d.vcf.gz' > '$N/1d.log' 2>&1"
+  fi
+  run bash -c "set -o pipefail; bcftools norm -f '$REF' -m -any --check-ref s '$N/1d.vcf.gz' -Oz -o '$N/1d.norm.vcf.gz'"
+  run capf annotate-score --vcf "$N/1d.norm.vcf.gz" --tags CNN_1D --tables results/WGS/tables/gatk.chr*.tsv.gz
 fi
 
 # --- nv -----------------------------------------------------------------------
