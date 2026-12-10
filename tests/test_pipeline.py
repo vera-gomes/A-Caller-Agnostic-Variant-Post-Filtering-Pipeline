@@ -479,3 +479,25 @@ def test_external_two_training_samples_and_pass_rule(data, tmp_path):
     assert m["TRAIN_ON"].str.startswith("S1+S2").all()
     p = m.query("MODEL == 'VQSR_PASS' and VARTYPE == 'ALL'")
     assert (p["FP_REMOVED"] == 1).all() and (p["FILTER_RECALL"] == 1).all()
+
+
+def test_external_drops_missing_native_only(data, tmp_path):
+    import yaml
+
+    from capf.cli import main
+    from capf.models import feature_columns
+    from capf.table import write_table
+
+    _, tables = data
+    t = tables["gatk"]
+    native = feature_columns(t, "native")
+    tr, te = tmp_path / "tr.tsv.gz", tmp_path / "te.tsv.gz"
+    write_table(t, tr)
+    write_table(t.drop(columns=[native[0]]), te)
+    cfg = {"models": {"enabled": ["LR"]}, "evaluation": {"inner_splits": 2, "sensitivities": [0.9]}}
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    main(["external", "--train", str(tr), "--test", str(te), "--config", str(cfg_path),
+          "--feature-sets", "native", "--out", str(tmp_path / "ex")])
+    m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
+    assert (m.query("FEATURE_SET == 'native'")["N_FEATURES"] == len(native) - 1).all()

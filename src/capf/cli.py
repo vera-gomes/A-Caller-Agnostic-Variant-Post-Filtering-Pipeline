@@ -467,7 +467,16 @@ def cmd_external(args) -> None:
                 frames.append(frame)
         for fs in args.feature_sets or ["native", "agnostic"]:
             cols = feature_columns(tr, fs)
-            missing = [c for c in cols if c not in te.columns]
+            missing = [c for c in cols if c not in te.columns or te[c].isna().all()]
+            # Native annotations depend on how each sample's VCF was produced
+            # (a caller may emit an optional tag in one run and not in another);
+            # for those, use the annotations both samples have and say so.
+            native_missing = [c for c in missing if c.startswith("N_")]
+            if native_missing:
+                log.warning("%s / %s: test sample lacks native annotations %s; using the shared ones",
+                            caller, fs, native_missing)
+                cols = [c for c in cols if c not in native_missing]
+                missing = [c for c in missing if c not in native_missing]
             if missing:
                 # Silently dropping them would evaluate a different model from
                 # the one reported internally (e.g. test tables built without
