@@ -6,14 +6,19 @@ Code accompanying:
 > across variant callers: rank invariance, read-level evidence and inference
 > for spatially dependent calls* (submitted).
 
-**Previous name.** Version 1 of this repository accompanied an earlier
-manuscript, *A Caller-Agnostic Variant Post-Filtering Pipeline* (submitted to
-BMC Bioinformatics, not accepted), and the repository was published as
-`A-Caller-Agnostic-Variant-Post-Filtering-Pipeline`. Version 2 is a
-methodological reformulation; the version 1 code is kept unchanged in
-[`legacy/`](legacy/) and in the `v1.0-bmc` tag, and
-[CHANGELOG.md](CHANGELOG.md) lists every change and the review comment it
-answers.
+**Previous title and name.** This work was first written up as
+*A Caller-Agnostic Variant Post-Filtering Pipeline* (V. Pinto, L. Sousa,
+C. Silva), and that title is still cited in some of the authors' documents.
+That manuscript was not published and has no preprint. The current
+manuscript, *Transferring germline variant post-filters across variant
+callers: rank invariance, read-level evidence and inference for spatially
+dependent calls*, is a methodological reformulation of the same work. A
+reference to either title points to this repository. The repository was
+first published as `A-Caller-Agnostic-Variant-Post-Filtering-Pipeline`, and
+links to that address are redirected here. The version 1 code that went with
+the earlier manuscript is kept unchanged in [`legacy/`](legacy/) and in the
+`v1.0-bmc` tag. [CHANGELOG.md](CHANGELOG.md) lists every change and the
+review comment it answers.
 
 `capf` learns a post-filter that separates true germline SNVs and indels from
 false calls in the output of a short-read variant caller, and is designed so

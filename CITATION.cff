@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "capf: caller-agnostic post-filtering of germline small-variant calls"
 version: 2.0.0
-abstract: "Post-filters for germline small-variant calls that transfer across variant callers, individuals and sequencing depths. Previously published as A-Caller-Agnostic-Variant-Post-Filtering-Pipeline (version 1)."
+abstract: "Post-filters for germline small-variant calls that transfer across variant callers, individuals and sequencing depths. Accompanies the manuscript Transferring germline variant post-filters across variant callers: rank invariance, read-level evidence and inference for spatially dependent calls. The work was previously titled A Caller-Agnostic Variant Post-Filtering Pipeline (version 1, repository A-Caller-Agnostic-Variant-Post-Filtering-Pipeline)."
 keywords: [variant calling, post-filtering, GIAB, rank invariance, conformal, block bootstrap]
 license: MIT
 repository-code: "https://github.com/vera-gomes/A-Caller-Agnostic-Variant-Post-Filtering-Pipeline"
@@ -16,3 +16,26 @@ authors:
   - family-names: Silva
     given-names: Carina
     affiliation: "CEAUL, Universidade de Lisboa; Escola Superior de Saúde de Lisboa, Instituto Politécnico de Lisboa"
+references:
+  - type: unpublished
+    title: "A Caller-Agnostic Variant Post-Filtering Pipeline"
+    notes: "Earlier, unpublished manuscript of this work (version 1 of this repository, tag v1.0-bmc). Superseded by the current manuscript, which has a new title."
+    authors:
+      - family-names: Pinto
+        given-names: Vera
+      - family-names: Sousa
+        given-names: Lisete
+      - family-names: Silva
+        given-names: Carina
+  - type: article
+    title: "Combining Generative and Discriminative Evidence for Variant Post-Filtering"
+    journal: "Frontiers in Bioinformatics"
+    year: 2026
+    doi: 10.3389/fbinf.2026.1963592
+    authors:
+      - family-names: Pinto
+        given-names: Vera
+      - family-names: Sousa
+        given-names: Lisete
+      - family-names: Silva
+        given-names: Carina

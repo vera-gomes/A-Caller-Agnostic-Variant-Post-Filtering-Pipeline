@@ -6,6 +6,15 @@ A methodological reformulation of version 1, in response to the editorial
 decision and the two reviews at BMC Bioinformatics. Version 1 is kept
 unchanged in `legacy/`.
 
+The manuscript has a new title. Version 1 accompanied *A Caller-Agnostic
+Variant Post-Filtering Pipeline*, which was not published and has no preprint
+but is cited under that title in some of the authors' documents. Version 2
+accompanies *Transferring germline variant post-filters across variant
+callers: rank invariance, read-level evidence and inference for spatially
+dependent calls*. The repository name changes in the same way. The old
+address `vera-gomes/A-Caller-Agnostic-Variant-Post-Filtering-Pipeline`
+redirects to the new one, and tag `v1.0-bmc` marks the version 1 code.
+
 ### Central claim: from "runs on any VCF" to "the same features for every caller"
 
 | Version 1 | Problem | Version 2 |
