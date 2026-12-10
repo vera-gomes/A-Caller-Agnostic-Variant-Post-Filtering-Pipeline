@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_sample.sh — from a remote GIAB BAM to labelled call sets for 4 callers
+# run_sample.sh: from a remote GIAB BAM to labelled call sets for 4 callers
 #
 # For one sample and one region (default chr20) this script:
 #   1. streams the region from the remote BAM and downsamples it;
@@ -31,7 +31,7 @@
 #              listed in config/stratifications.tsv are passed to capf
 #   OCTOPUS    command that runs Octopus (default: conda run -n octopus octopus)
 #   OCTOPUS_EXTRA  optional extra arguments for Octopus (e.g. additional
-#              annotations; check `octopus --help` for your version)
+#              annotations; check `octopus --help` for the installed version)
 #
 #   CALLERS    callers to run (default: gatk freebayes bcftools octopus);
 #              clair3 and deepvariant are also available (comparison)
@@ -70,7 +70,7 @@ echo "[$(date)] sample=$SAMPLE region=$REGION fraction=$FRACTION"
 # Lab notebook (results/NOTEBOOK.md): every step, command, version and input.
 NOTEBOOK=${NOTEBOOK:-$OUT/NOTEBOOK.md}
 source "$(dirname "$0")/notebook.sh"
-nb_section "run_sample.sh — $SAMPLE, $REGION"
+nb_section "run_sample.sh: $SAMPLE, $REGION"
 nb_kv sample "$SAMPLE"
 nb_kv region "$REGION"
 nb_kv "subsampling fraction / seed" "$FRACTION / $SEED"

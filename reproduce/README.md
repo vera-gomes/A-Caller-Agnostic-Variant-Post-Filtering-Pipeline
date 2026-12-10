@@ -3,7 +3,7 @@
 Three levels, from fastest to most complete. Each level starts from the
 output of the next one.
 
-## Level 1 — tables, figures and numbers from the summary results (minutes, any laptop)
+## Level 1: tables, figures and numbers from the summary results (minutes, any laptop)
 
 `reproduce/results/` holds the summary result files of every analysis in the
 manuscript (a few MB). From them:
@@ -29,7 +29,7 @@ of the result files; `reproduce/results/NOTEBOOK.md` is the complete log of
 the analysis (every command, its duration, exit status and the software
 versions).
 
-## Level 2 — all analyses from the labelled feature tables (hours, 8 cores, 16 GB)
+## Level 2: all analyses from the labelled feature tables (hours, 8 cores, 16 GB)
 
 The labelled feature tables (one row per call, with its GIAB label and all
 features) are deposited at Zenodo (DOI in the manuscript and in
@@ -47,7 +47,7 @@ capf paper                             # regenerates tables and figures
 
 The simulation study needs no data: `capf simulate --config config/simulation.yaml --out results/simulation`.
 
-## Level 3 — everything from the public sequencing data (days)
+## Level 3: everything from the public sequencing data (days)
 
 `workflow/run_all.sh` downloads the GIAB alignments and benchmarks, calls
 variants with the four study callers, labels them with RTG vcfeval and

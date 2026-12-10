@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_depth.sh — robustness to sequencing depth
+# run_depth.sh: robustness to sequencing depth
 #
 # The HG002 chr20 BAM (~45x) is downsampled to ~30x and ~15x with samtools.
 # The four study callers are run on each depth, calls are labelled against

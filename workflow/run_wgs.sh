@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_wgs.sh — genome-wide analysis of existing whole-genome call sets
+# run_wgs.sh: genome-wide analysis of existing whole-genome call sets
 #
 # Input: one unfiltered whole-genome VCF per caller for NA12878/HG001,
 #   $WGS_DIR/NA12878.wgs.<caller>.vcf.gz   (caller = gatk freebayes bcftools octopus)
@@ -42,7 +42,7 @@ exec > >(tee -a "$OUT/logs/run_wgs.log") 2>&1
 
 NOTEBOOK=${NOTEBOOK:-results/NOTEBOOK.md}
 source "$(dirname "$0")/notebook.sh"
-nb_section "run_wgs.sh — NA12878 whole genome ($STEPS)"
+nb_section "run_wgs.sh: NA12878 whole genome ($STEPS)"
 nb_kv callers "$CALLERS"
 nb_kv threads "$THREADS"
 for c in $CALLERS; do nb_file "$(readlink -f "$WGS_DIR/NA12878.wgs.$c.vcf.gz")"; done

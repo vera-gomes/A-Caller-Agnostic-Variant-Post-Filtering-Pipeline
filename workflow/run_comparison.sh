@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_comparison.sh — comparison with existing filters and deep-learning callers
+# run_comparison.sh: comparison with existing filters and deep-learning callers
 #
 # Stages (STAGES="vqsr nvwgs nv dlcall analysis" by default; each can be rerun):
 #   vqsr      GATK VQSR on the genome-wide GATK call set (HG001); VQSLOD is
@@ -48,7 +48,7 @@ if has vqsr; then
   V=$B/vqsr; mkdir -p "$V"
   AUTOS=$(printf 'chr%s,' $(seq 1 22)); AUTOS=${AUTOS%,}
   # The genome-wide call set was produced on a GRCh38 build with alt/decoy
-  # contigs; keep chr1-22 and take the contig header from our reference so
+  # contigs; keep chr1-22 and take the contig header from the reference so
   # that GATK accepts the sequence dictionary.
   if [[ ! -s $V/input.vcf.gz.tbi ]]; then
     run bash -c "set -o pipefail; bcftools view -t '$AUTOS' '$WGS_DIR/NA12878.wgs.gatk.vcf.gz' -Ou | bcftools reheader --fai '$REF.fai' | bcftools view -Oz -o '$V/input.vcf.gz' && tabix -f -p vcf '$V/input.vcf.gz'"

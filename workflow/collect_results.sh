@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# collect_results.sh — copy the summary result files used by the manuscript
+# collect_results.sh: copy the summary result files used by the manuscript
 # into reproduce/results/ (a few MB, kept in the repository).
 #
 # Only summaries are copied: metrics, contrasts, transfer/external metrics,

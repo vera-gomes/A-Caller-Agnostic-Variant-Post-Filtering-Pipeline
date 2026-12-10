@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_loio.sh — leave-one-individual-out validation and VQSR PASS baseline
+# run_loio.sh: leave-one-individual-out validation and VQSR PASS baseline
 #
 # 1. For each of HG001, HG002 and HG005 (European, Ashkenazi Jewish and Han
 #    Chinese ancestry), models are trained on chr20 of the other two and

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# setup_comparison_tools.sh — prepare the comparison with existing filters and callers
+# setup_comparison_tools.sh: prepare the comparison with existing filters and callers
 #
 #   1. VQSR resources (Broad hg38 bundle, HTTPS) for GATK VariantRecalibrator
 #   2. GATK CNN filter: short test of NVScoreVariants (1D and 2D)

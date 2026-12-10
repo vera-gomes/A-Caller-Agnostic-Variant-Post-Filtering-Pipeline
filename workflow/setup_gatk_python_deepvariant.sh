@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# setup_gatk_python_deepvariant.sh — GATK Python environment (NVScoreVariants) and the
+# setup_gatk_python_deepvariant.sh: GATK Python environment (NVScoreVariants) and the
 # DeepVariant WGS model, each tested on 1 Mb of HG001 chr20.
 #
 # NVScoreVariants (replacement of CNNScoreVariants since GATK 4.6.1.0) runs a

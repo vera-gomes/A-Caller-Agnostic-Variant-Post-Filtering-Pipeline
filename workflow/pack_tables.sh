@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# pack_tables.sh — archive the labelled feature tables for deposit (Zenodo).
+# pack_tables.sh: archive the labelled feature tables for deposit (Zenodo).
 #
 # With these tables every analysis can be rerun from `capf evaluate`,
 # `transfer`, `external`, ... without calling variants again (the exact

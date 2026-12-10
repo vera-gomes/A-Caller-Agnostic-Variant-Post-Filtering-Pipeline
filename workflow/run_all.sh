@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_all.sh — every remaining analysis of the paper, in order, unattended.
+# run_all.sh: every remaining analysis of the paper, in order, unattended.
 #
 # Each stage is skipped when its output already exists, so the script can be
 # stopped and started again at any time. A stage that fails is recorded in

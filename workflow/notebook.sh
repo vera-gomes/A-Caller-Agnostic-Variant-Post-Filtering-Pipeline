@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# notebook.sh — automatic lab notebook for the Methods section.
+# notebook.sh: automatic lab notebook for the Methods section.
 #
 # Sourced by the workflow scripts. Everything is appended to a
 # single Markdown file (default results/NOTEBOOK.md) that can be opened in any
