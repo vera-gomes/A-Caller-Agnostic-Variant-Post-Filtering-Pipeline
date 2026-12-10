@@ -737,6 +737,22 @@ def cmd_annotate_score(args) -> None:
         write_table(t, path)
 
 
+def cmd_paper(args) -> None:
+    """Tables, figures and in-text numbers of the manuscript from summary results."""
+    from .paper import build
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    _setup_logging(out)
+    done = build(Path(args.results), out)
+    log.info("tables: %s", ", ".join(done["tables"]))
+    log.info("figures: %s", ", ".join(done["figures"]))
+    if done["failed"]:
+        for f in done["failed"]:
+            log.error("failed: %s", f)
+        raise SystemExit(1)
+
+
 def cmd_simulate(args) -> None:
     from .simulation import run_study, summarise
 
@@ -851,6 +867,11 @@ def main(argv: List[str] | None = None) -> None:
     r_.add_argument("--config", required=True)
     r_.add_argument("--out", required=True)
     r_.set_defaults(func=cmd_reassess)
+
+    pp = sub.add_parser("paper", help="manuscript tables, figures and numbers from summary results")
+    pp.add_argument("--results", default="reproduce/results", help="directory with the summary result files")
+    pp.add_argument("--out", default="paper/generated")
+    pp.set_defaults(func=cmd_paper)
 
     asc = sub.add_parser("annotate-score", help="add an external filter's score (e.g. VQSLOD, CNN_2D) to tables")
     asc.add_argument("--vcf", required=True, help="biallelic VCF with the score in INFO")

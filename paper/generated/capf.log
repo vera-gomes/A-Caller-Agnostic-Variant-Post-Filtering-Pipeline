@@ -1,0 +1,40 @@
+2026-12-10 12:52:29,378 ERROR capf.paper: table failed: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:29,378 ERROR capf.paper: table failed: reproduce/results/WGS/analysis/eval/metrics.tsv
+2026-12-10 12:52:29,378 ERROR capf.paper: table failed: reproduce/results/analysis_HG001_chr20_r2/eval/stats/contrasts.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/WGS/analysis/eval/stats/contrasts.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_negative/metrics.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/extra/blocoB/chr20_dl_within/metrics.tsv
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: [Errno 2] No such file or directory: 'reproduce/results/HG002/chr20/vcfeval/bcftools.genotype/summary.txt'
+2026-12-10 12:52:29,379 ERROR capf.paper: table failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,633 ERROR capf.paper: figure fig_ablation failed: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:31,633 ERROR capf.paper: figure fig_thresholds failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,633 ERROR capf.paper: figure fig_transfer failed: reproduce/results/extra/blocoB/transfer_unseen/transfer_metrics.tsv
+2026-12-10 12:52:31,634 ERROR capf.paper: figure fig_comparison failed: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv
+2026-12-10 12:52:31,634 ERROR capf.paper: figure fig_simulation failed: reproduce/results/simulation/simulation_summary.tsv
+2026-12-10 12:52:31,634 ERROR capf.paper: figure fig_learning failed: reproduce/results/extra/learning_chr20/learning_curve.tsv
+2026-12-10 12:52:31,634 ERROR capf.paper: figure fig_importance failed: reproduce/results/extra/importance_chr20/importance.tsv
+2026-12-10 12:52:31,634 ERROR capf.paper: figure fig_coverage failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,649 INFO capf: tables: 
+2026-12-10 12:52:31,649 INFO capf: figures: 
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/WGS/analysis/eval/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/analysis_HG001_chr20_r2/eval/stats/contrasts.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/WGS/analysis/eval/stats/contrasts.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_negative/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/extra/blocoB/chr20_dl_within/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: [Errno 2] No such file or directory: 'reproduce/results/HG002/chr20/vcfeval/bcftools.genotype/summary.txt'
+2026-12-10 12:52:31,649 ERROR capf: failed: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_ablation: reproduce/results/analysis_HG001_chr20_r2/eval/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_thresholds: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_transfer: reproduce/results/extra/blocoB/transfer_unseen/transfer_metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_comparison: reproduce/results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_simulation: reproduce/results/simulation/simulation_summary.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_learning: reproduce/results/extra/learning_chr20/learning_curve.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_importance: reproduce/results/extra/importance_chr20/importance.tsv
+2026-12-10 12:52:31,649 ERROR capf: failed: fig_coverage: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv

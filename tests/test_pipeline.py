@@ -501,3 +501,21 @@ def test_external_drops_missing_native_only(data, tmp_path):
           "--feature-sets", "native", "--out", str(tmp_path / "ex")])
     m = pd.read_csv(tmp_path / "ex" / "external_metrics.tsv", sep="\t")
     assert (m.query("FEATURE_SET == 'native'")["N_FEATURES"] == len(native) - 1).all()
+
+
+def test_paper_table_latex_and_macros(tmp_path):
+    from capf.paper import Results, Table
+
+    df = pd.DataFrame({"GATK": [0.9271, np.nan], "Octopus": [0.5, 0.25]}, index=["agnostic", "native"])
+    t = Table("chr20", df, "Caption.", "tab:x")
+    tex = t.latex()
+    assert "\\toprule" in tex and "0.927" in tex and "--" in tex
+    macros = t.macros()
+    assert any("capf@chr20@agnostic@GATK" in m and "{0.927}" in m for m in macros)
+    assert not any("capf@chr20@native@GATK" in m for m in macros)
+    p = tmp_path / "a" / "m.tsv"
+    p.parent.mkdir()
+    df.to_csv(p, sep="\t")
+    r = Results(tmp_path)
+    r.tsv("a/m.tsv")
+    assert list(r.used) == ["a/m.tsv"]
