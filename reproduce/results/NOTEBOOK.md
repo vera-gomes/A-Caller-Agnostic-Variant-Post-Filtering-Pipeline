@@ -11,12 +11,12 @@ Each section records what was run, with which versions and on which files.
 - GIAB stratifications (version, files used):
 - Machine (CPU cores, RAM) used for calling and for the analyses:
 - Deviations from the workflow, failures and reruns (what and why):
-- note: Referência GRCh38 no_alt analysis set descarregada do NCBI a 19/10/2026
-- note: Referência: GCA_000001405.15_GRCh38_no_alt_analysis_set (NCBI), 195 sequências, descarregada a 19/10/2026; SDF criado com rtg format (SDF-ID 1c0d530e-544b-41d5-9291-7f3de3387628)
-- note: Benchmarks GIAB NISTv4.2.1 GRCh38 (chr1-22) descarregados a 19/10/2026 de ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release: HG001 e HG005 *_benchmark.bed; HG002 *_benchmark_noinconsistent.bed (BED recomendado pelo GIAB para HG002)
-- note: Reads 148 pb. Cobertura chr20 original ≈275× (HG001), ≈280× (HG002), ≈190× (HG005). Frações de subamostragem 0.16/0.16/0.24 para ~45× nas três amostras
+- note: GRCh38 no_alt analysis set reference downloaded from NCBI on 2026-10-19
+- note: Reference: GCA_000001405.15_GRCh38_no_alt_analysis_set (NCBI), 195 sequences, downloaded on 2026-10-19; SDF created with rtg format (SDF-ID 1c0d530e-544b-41d5-9291-7f3de3387628)
+- note: GIAB NISTv4.2.1 GRCh38 benchmarks (chr1-22) downloaded on 2026-10-19 from ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release: HG001 and HG005 *_benchmark.bed; HG002 *_benchmark_noinconsistent.bed (the BED recommended by GIAB for HG002)
+- note: Reads of 148 bp. Original chr20 coverage ≈275× (HG001), ≈280× (HG002), ≈190× (HG005). Subsampling fractions 0.16/0.16/0.24 for ~45× in the three samples
 
-## run_sample.sh — HG001, chr20
+## run_sample.sh: HG001, chr20
 
 - date: 2026-10-19 21:17:32 WEST
 - host: CHU04  user: ceaul
@@ -171,7 +171,7 @@ capf build-table --calls results/HG001/chr20/vcfeval/bcftools.genotype/calls.vcf
 ```bash
 capf build-table --calls results/HG001/chr20/vcfeval/freebayes.genotype/calls.vcf.gz --baseline results/HG001/chr20/vcfeval/freebayes.genotype/baseline.vcf.gz --caller freebayes --sample-name HG001 --reference /home/ceaul/postfilter/data/ref/GRCh38.fa --bam results/HG001/chr20/bam/HG001.chr20.bam --out results/HG001/chr20/tables/freebayes.tsv.gz
 ```
-- note: VCFs de genoma completo NA12878 (Isaac, hg38, ~50x) recuperados do Google Drive a 19/10/2026: outputallgenomegatk (GATK), outputallgenome (FreeBayes), alloutputoctupus (Octopus), allvariantssamtools (SAMtools)
+- note: NA12878 whole-genome VCFs (Isaac, hg38, ~50x) retrieved from Google Drive on 2026-10-19: outputallgenomegatk (GATK), outputallgenome (FreeBayes), alloutputoctupus (Octopus), allvariantssamtools (SAMtools)
 - file: `/home/ceaul/postfilter/data/wgs/allvariantssamtools.vcf.gz`  size: 174M  md5: `f35e3e8c60bae18fe58a95a394c7c666`  modified: 2026-10-19
 - file: `/home/ceaul/postfilter/data/wgs/outputallgenome.vcf.gz`  size: 1.1G  md5: `b1a01398e70c0a98bd441942ee70bb80`  modified: 2026-08-19
 - file: `/home/ceaul/postfilter/data/wgs/outputallgenomegatk.vcf.gz`  size: 179M  md5: `0149a653f0d811f78aa1860bc36741c5`  modified: 2026-08-19
@@ -180,7 +180,7 @@ capf build-table --calls results/HG001/chr20/vcfeval/freebayes.genotype/calls.vc
 - freebayes labelled records (TP+FP): 79247
 - note: run_sample.sh finished for HG001
 
-## run_sample.sh — HG001, chr20
+## run_sample.sh: HG001, chr20
 
 - date: 2026-10-20 10:03:43 WEST
 - host: CHU04  user: ceaul
@@ -229,7 +229,7 @@ gatk --java-options -Xmx8g HaplotypeCaller -R /home/ceaul/postfilter/data/ref/GR
 ```
 - finished: 2026-10-20 10:04:10, duration 0 min 3 s, exit status 3
 
-## run_sample.sh — HG001, chr20
+## run_sample.sh: HG001, chr20
 
 - date: 2026-10-20 10:51:56 WEST
 - host: CHU04  user: ceaul
@@ -436,7 +436,7 @@ capf build-table --calls results/HG001/chr20/vcfeval/octopus.genotype/calls.vcf.
 - octopus labelled records (TP+FP): 80267
 - note: run_sample.sh finished for HG001
 
-## Verificação rápida HG001 chr20 (LR, LGB; native vs agnostic)
+## Quick check, HG001 chr20 (LR, LGB; native vs agnostic)
 
 - date: 2026-10-20 16:38:55 WEST
 - host: CHU04  user: ceaul
@@ -447,7 +447,7 @@ capf evaluate --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr2
 ```
 - finished: 2026-10-20 16:48:19, duration 9 min 24 s, exit status 0
 
-## Avaliação completa HG001 chr20 (default.yaml)
+## Full evaluation, HG001 chr20 (default.yaml)
 
 - date: 2026-10-20 16:50:27 WEST
 - host: CHU04  user: ceaul
@@ -473,7 +473,7 @@ capf figures --eval results/analysis_HG001_chr20/eval --transfer results/analysi
 ```
 - finished: 2026-10-21 00:44:40, duration 0 min 10 s, exit status 0
 
-## Atualização do código para a 2.ª ronda
+## Code update for the second round
 
 - date: 2026-12-04 11:06:47 WET
 - host: CHU04  user: ceaul
@@ -484,32 +484,32 @@ unzip -o /home/ceaul/Downloads/capf_v2_rascunho.zip -d /home/ceaul/postfilter
 ```
 - finished: 2026-12-04 11:06:47, duration 0 min 0 s, exit status 9
 
-## Atualização do código para a 2.ª ronda
+## Code update for the second round
 
 - date: 2026-12-04 11:07:52 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: cf18f60
-- note: capf_v2_rascunho.zip instalado a 04/12/2026 (annotate-strat, conjuntos evidence/rank, limiares SNP/indel, contrastes pré-especificados, run_all.sh); pytest: 35 passed
-- commit do código: cf18f60
-- commit do código: cf18f60
+- capf repository commit: 0adc2ee
+- note: capf version 2 draft installed on 2026-12-04 (annotate-strat, evidence/rank feature sets, SNP/indel thresholds, pre-specified contrasts, run_all.sh); pytest: 35 passed
+- code commit: 0adc2ee
+- code commit: 0adc2ee
 
 ```bash
 wget -q -P /home/ceaul/postfilter/data/strat https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/Mappability/GRCh38_lowmappabilityall.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/SegmentalDuplications/GRCh38_segdups.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/LowComplexity/GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/LowComplexity/GRCh38_AllTandemRepeats.bed.gz
 ```
 - finished: 2026-12-04 11:12:04, duration 0 min 6 s, exit status 0
-- note: Estratificações GIAB v3.6 GRCh38 descarregadas a 04/12/2026: lowmappabilityall, segdups, AllHomopolymers_ge7bp_imperfectge11bp_slop5, AllTandemRepeats
+- note: GIAB v3.6 GRCh38 stratifications downloaded on 2026-12-04: lowmappabilityall, segdups, AllHomopolymers_ge7bp_imperfectge11bp_slop5, AllTandemRepeats
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz`  size: 24M  md5: `e4ff8193cf3a1f87b3f75b11d1bfc6d7`  modified: 2025-04-24
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_AllTandemRepeats.bed.gz`  size: 8.9M  md5: `d27d2b4e43e46a724da4934333cf0367`  modified: 2025-04-24
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_lowmappabilityall.bed.gz`  size: 4.3M  md5: `8a78766bb99abf1d25a5b307d49a0324`  modified: 2025-04-24
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_segdups.bed.gz`  size: 64K  md5: `72ec3f7db18ef9318c64b1df271703fe`  modified: 2025-04-24
-- commit do código: 9786fc2
+- code commit: 8e5bfb7
 
 ```bash
 wget -q -P /home/ceaul/postfilter/data/strat https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/Mappability/GRCh38_lowmappabilityall.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/SegmentalDuplications/GRCh38_segdups.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/LowComplexity/GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/LowComplexity/GRCh38_AllTandemRepeats.bed.gz
 ```
 - finished: 2026-12-04 11:13:21, duration 0 min 6 s, exit status 0
-- note: Estratificações GIAB v3.6 GRCh38 descarregadas a 04/12/2026: lowmappabilityall, segdups, AllHomopolymers_ge7bp_imperfectge11bp_slop5, AllTandemRepeats
+- note: GIAB v3.6 GRCh38 stratifications downloaded on 2026-12-04: lowmappabilityall, segdups, AllHomopolymers_ge7bp_imperfectge11bp_slop5, AllTandemRepeats
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz`  size: 24M  md5: `e4ff8193cf3a1f87b3f75b11d1bfc6d7`  modified: 2025-04-24
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_AllTandemRepeats.bed.gz`  size: 8.9M  md5: `d27d2b4e43e46a724da4934333cf0367`  modified: 2025-04-24
 - file: `/home/ceaul/postfilter/data/strat/GRCh38_lowmappabilityall.bed.gz`  size: 4.3M  md5: `8a78766bb99abf1d25a5b307d49a0324`  modified: 2025-04-24
@@ -520,7 +520,7 @@ wget -q -P /home/ceaul/postfilter/data/strat https://ftp-trace.ncbi.nlm.nih.gov/
 - date: 2026-12-04 11:14:39 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 9786fc2
+- capf repository commit: 8e5bfb7
 
 Tool versions:
 
@@ -546,12 +546,12 @@ conda env: capf
 
 ### Stage: call
 
-## run_sample.sh — HG002, chr20
+## run_sample.sh: HG002, chr20
 
 - date: 2026-12-04 11:14:53 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 9786fc2
+- capf repository commit: 8e5bfb7
 - sample: HG002
 - region: chr20
 - subsampling fraction / seed: 0.16 / 42
@@ -819,12 +819,12 @@ capf build-table --calls results/HG002/chr20/vcfeval/octopus.genotype/calls.vcf.
 - octopus labelled records (TP+FP): 83894
 - note: run_sample.sh finished for HG002
 
-## run_sample.sh — HG005, chr20
+## run_sample.sh: HG005, chr20
 
 - date: 2026-12-04 17:10:59 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 9786fc2
+- capf repository commit: 8e5bfb7
 - sample: HG005
 - region: chr20
 - subsampling fraction / seed: 0.24 / 42
@@ -1099,7 +1099,7 @@ capf build-table --calls results/HG005/chr20/vcfeval/octopus.genotype/calls.vcf.
 - date: 2026-12-05 03:13:22 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 9786fc2
+- capf repository commit: 8e5bfb7
 
 Tool versions:
 
@@ -1174,12 +1174,12 @@ capf figures --external results/analysis_external_HG005 --out results/analysis_e
 
 ### Stage: wgs
 
-## run_wgs.sh — NA12878 whole genome (norm label tables analysis)
+## run_wgs.sh: NA12878 whole genome (norm label tables analysis)
 
 - date: 2026-12-05 11:12:51 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 9786fc2
+- capf repository commit: 8e5bfb7
 - callers: gatk freebayes bcftools octopus
 - threads: 6
 - file: `/home/ceaul/postfilter/data/wgs/outputallgenomegatk.vcf.gz`  size: 179M  md5: `0149a653f0d811f78aa1860bc36741c5`  modified: 2026-08-19
@@ -1237,7 +1237,7 @@ bcftools norm -f '/home/ceaul/postfilter/data/ref/GRCh38.fa' -m -any --check-ref
 - date: 2026-12-05 14:58:38 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 2d50265
+- capf repository commit: f3f4939
 
 Tool versions:
 
@@ -1263,12 +1263,12 @@ conda env: capf
 
 ### Stage: wgs
 
-## run_wgs.sh — NA12878 whole genome (norm label tables analysis)
+## run_wgs.sh: NA12878 whole genome (norm label tables analysis)
 
 - date: 2026-12-05 14:58:46 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 2d50265
+- capf repository commit: f3f4939
 - callers: gatk freebayes bcftools octopus
 - threads: 6
 - file: `/home/ceaul/postfilter/data/wgs/outputallgenomegatk.vcf.gz`  size: 179M  md5: `0149a653f0d811f78aa1860bc36741c5`  modified: 2026-08-19
@@ -1399,8 +1399,8 @@ Threshold  True-pos-baseline  True-pos-call  False-pos  False-neg  Precision  Se
 ```bash
 xargs -P 2 -I{} bash -c '{}' < 'results/WGS/logs/table_jobs.txt'
 ```
-- note: Bootstrap e contrastes recalculados com p por aproximação normal (EP bootstrap); mesmas réplicas (seed 123), ICs inalterados
-- note: stats.py: p-valores por aproximação normal ao EP bootstrap (P_EMP mantido); stats_v2 recalculado com as mesmas réplicas (seed 123)
+- note: Bootstrap and contrasts recomputed with p from the normal approximation (bootstrap SE); same replicates (seed 123), CIs unchanged
+- note: stats.py: p-values from the normal approximation with the bootstrap SE (P_EMP kept); stats_v2 recomputed with the same replicates (seed 123)
 - finished: 2026-12-05 17:41:18, duration 146 min 1 s, exit status 0
 - gatk labelled records (TP+FP), chr1-22: 3750383
 - freebayes labelled records (TP+FP), chr1-22: 3721369
@@ -1464,14 +1464,14 @@ capf evaluate --tables 'results/WGS/tables/gatk.chr*.tsv.gz' 'results/WGS/tables
 capf transfer --tables 'results/WGS/tables/gatk.chr*.tsv.gz' 'results/WGS/tables/freebayes.chr*.tsv.gz' 'results/WGS/tables/bcftools.chr*.tsv.gz' 'results/WGS/tables/octopus.chr*.tsv.gz' --config config/wgs.yaml --out results/WGS/analysis/transfer --feature-sets harmonized evidence_vcf agnostic_vcf agnostic_vcf_rank
 ```
 
-## Fecho: genoma completo, contrastes, simulação
+## Final runs: whole genome, contrasts, simulation
 
 - date: 2026-12-06 14:28:59 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: b770725
-- commit do código: b770725
-- note: capf transfer da WGS morreu por falta de memória a resumir 43 M predições; resumo refeito com capf transfer-metrics a partir do ficheiro guardado
+- capf repository commit: 4c3f42c
+- code commit: 4c3f42c
+- note: capf transfer on the whole genome ran out of memory while summarising 43 M predictions; summary redone with capf transfer-metrics from the saved file
 
 ```bash
 capf transfer-metrics --predictions results/WGS/analysis/transfer/transfer_predictions.tsv.gz --out results/WGS/analysis/transfer/transfer_metrics.tsv
@@ -1498,7 +1498,7 @@ capf figures --eval results/WGS/analysis/eval --transfer results/WGS/analysis/tr
 - date: 2026-12-06 14:31:54 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: b770725
+- capf repository commit: 4c3f42c
 
 Tool versions:
 
@@ -1531,19 +1531,19 @@ capf simulate --config config/simulation.yaml --jobs 6 --out results/simulation
 - note: stage sim finished
 - note: run_all.sh finished; failed stages: none
 
-## Transferência refeita (features por par de callers)
+## Transfer rerun (features per caller pair)
 
 - date: 2026-12-06 16:19:31 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: eae4e2e
-- commit do código: eae4e2e
-- note: a versão anterior usava a interseção das features dos 4 callers em todos os pares; o VCF WGS do Octopus não tem VAF/FS/SOR/bias, o que reduzia todos os pares; agora o conjunto é decidido por par
+- capf repository commit: cf22378
+- code commit: cf22378
+- note: the previous version used the intersection of the features of the 4 callers for every pair; the Octopus whole-genome VCF has no VAF/FS/SOR/bias, which reduced every pair; the feature set is now decided per pair
 
 ```bash
 capf transfer --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --test-chroms 20:32000001- --feature-sets harmonized evidence_vcf agnostic_vcf agnostic_vcf_rank evidence agnostic agnostic_rank --config config/default.yaml --out results/analysis_HG001_chr20_r2/transfer
 ```
-- note: stats_v2 concluído (5/12, 16:44): contrastes com p por aproximação normal ao EP bootstrap e Holm por métrica (44 testes). ICs idênticos aos de stats/. Não significativos após Holm: GATK reads, percentis e remoção das pontuações e LGB vs RF/LR; percentis no FreeBayes e no Octopus.
+- note: stats_v2 finished (2026-12-05, 16:44): contrasts with p from the normal approximation with the bootstrap SE and Holm per metric (44 tests). CIs identical to those in stats/. Not significant after Holm: GATK reads, percentiles and score removal, and LGB vs RF/LR; percentiles in FreeBayes and Octopus.
 - finished: 2026-12-06 16:37:43, duration 18 min 12 s, exit status 0
 
 ```bash
@@ -1556,14 +1556,14 @@ capf figures --eval results/WGS/analysis/eval --transfer results/WGS/analysis/tr
 ```
 - finished: 2026-12-06 20:06:44, duration 0 min 11 s, exit status 0
 
-## Verificações de robustez
+## Robustness checks
 
 - date: 2026-12-07 08:19:15 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: c6d1575
-- commit do código: c6d1575
-- note: chr20 foi usado no desenvolvimento; métricas WGS recalculadas só em chr21-22. FP_CA (alelo certo, genótipo errado) reavaliadas como verdadeiras. Sem re-treino: mesmas predições e limiares.
+- capf repository commit: af32132
+- code commit: af32132
+- note: chr20 was used during development; whole-genome metrics recomputed on chr21-22 only. FP_CA (right allele, wrong genotype) reassessed as true. No retraining: same predictions and thresholds.
 - file: `results/WGS/provenance_vcf_headers.txt`  size: 4.0K  md5: `09a34ac928c112c325a7d87147aa3570`  modified: 2026-12-07
 
 ```bash
@@ -1581,15 +1581,15 @@ capf reassess --eval results/analysis_HG001_chr20_r2/eval --fp-ca positive --con
 ```
 - finished: 2026-12-07 12:13:26, duration 183 min 59 s, exit status 0
 
-## Re-treino com convenções alternativas para FP_CA
+## Retraining with alternative FP_CA conventions
 
 - date: 2026-12-07 15:18:07 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 73fb757
-- commit do código: 73fb757
-- VCF genómico GATK: HaplotypeCaller 4.2.0.0
-- note: FP_CA = alelo certo, genótipo errado (vcfeval). positive: contadas como verdadeiras no treino e no teste; exclude: removidas de ambos. Só LGB; conjuntos reduzidos. A convenção principal (negative) é a da avaliação original.
+- capf repository commit: b618d89
+- code commit: b618d89
+- GATK whole-genome VCF: HaplotypeCaller 4.2.0.0
+- note: FP_CA = right allele, wrong genotype (vcfeval). positive: counted as true in training and test; exclude: removed from both. LGB only; reduced feature sets. The main convention (negative) is the one of the original evaluation.
 
 ```bash
 capf evaluate --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --feature-sets native agnostic_vcf agnostic --models LGB --fp-ca positive --config config/default.yaml --out results/analysis_HG001_chr20_r2/eval_fpca_positive
@@ -1611,27 +1611,27 @@ capf evaluate --tables 'results/WGS/tables/gatk.chr*.tsv.gz' 'results/WGS/tables
 ```
 - finished: 2026-12-07 16:28:22, duration 16 min 12 s, exit status 0
 
-## Validação externa refeita com estratificações GIAB
+## External validation rerun with GIAB stratifications
 
 - date: 2026-12-08 09:03:49 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: f1275db
-- commit do código: f1275db
-- note: as tabelas HG002/HG005 não tinham as colunas STRAT_ (4) e capf external descartava-as sem aviso; tabelas anotadas e validação externa refeita
+- capf repository commit: 8297fef
+- code commit: 8297fef
+- note: the HG002/HG005 tables lacked the STRAT_ columns (4) and capf external dropped them without a warning; tables annotated and external validation rerun
 
 ```bash
 capf annotate-strat --tables results/HG002/chr20/tables/gatk.tsv.gz results/HG002/chr20/tables/freebayes.tsv.gz results/HG002/chr20/tables/bcftools.tsv.gz results/HG002/chr20/tables/octopus.tsv.gz
 ```
 - finished: 2026-12-08 09:03:51, duration 0 min 2 s, exit status 2
 
-## Bloco A: limiares conformal, recalibração sem labels, curva de aprendizagem, importância
+## Thresholds: conformal, label-free recalibration, learning curve, importance
 
 - date: 2026-12-08 09:19:42 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: c94c7d2
-- commit do código: c94c7d2
+- capf repository commit: a959e44
+- code commit: a959e44
 
 ```bash
 capf evaluate --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --feature-sets native agnostic --models LGB --threshold-source conformal --config config/default.yaml --out results/extra/conformal_chr20
@@ -1648,13 +1648,13 @@ capf external --train results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20
 ```
 - finished: 2026-12-08 09:44:38, duration 0 min 18 s, exit status 1
 
-## Anotação STRAT de HG002/HG005 e validação externa refeita
+## STRAT annotation of HG002/HG005 and external validation rerun
 
 - date: 2026-12-08 10:00:31 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: c94c7d2
-- note: a primeira tentativa (09:03) correu annotate-strat sem --strat (lista vazia); refeito com caminhos explícitos
+- capf repository commit: a959e44
+- note: the first attempt (09:03) ran annotate-strat without --strat (empty list); redone with explicit paths
 
 ```bash
 capf annotate-strat --tables results/HG002/chr20/tables/gatk.tsv.gz results/HG002/chr20/tables/freebayes.tsv.gz results/HG002/chr20/tables/bcftools.tsv.gz results/HG002/chr20/tables/octopus.tsv.gz --strat LOWMAP=/home/ceaul/postfilter/data/strat/GRCh38_lowmappabilityall.bed.gz --strat SEGDUP=/home/ceaul/postfilter/data/strat/GRCh38_segdups.bed.gz --strat HOMOPOL=/home/ceaul/postfilter/data/strat/GRCh38_AllHomopolymers_ge7bp_imperfectge11bp_slop5.bed.gz --strat TANDEM=/home/ceaul/postfilter/data/strat/GRCh38_AllTandemRepeats.bed.gz
@@ -1685,15 +1685,15 @@ capf external --train results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20
 capf external --train results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --test results/HG005/chr20/tables/gatk.tsv.gz results/HG005/chr20/tables/freebayes.tsv.gz results/HG005/chr20/tables/bcftools.tsv.gz results/HG005/chr20/tables/octopus.tsv.gz --models LGB --feature-sets native agnostic_vcf agnostic agnostic_rank --thresholds inner_cv quantile conformal --config config/default.yaml --out results/extra/external_thresholds_HG005
 ```
 - finished: 2026-12-08 11:10:57, duration 2 min 58 s, exit status 0
-- note: validação externa refeita terminada
+- note: external validation rerun finished
 
-## Bloco A (continuação): curva de aprendizagem e importância
+## Thresholds (continued): learning curve and importance
 
 - date: 2026-12-08 12:35:16 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: c94c7d2
-- note: a sessão blocoA fechou às 09:44: run() deixava set -e ativo e a falha (esperada) da validação externa sem STRAT_ terminou a shell; corrigido
+- capf repository commit: a959e44
+- note: the tmux session closed at 09:44: run() left set -e active and the (expected) failure of the external validation without STRAT_ ended the shell; fixed
 
 ```bash
 capf learning-curve --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --feature-sets native agnostic --models LGB --config config/default.yaml --out results/extra/learning_chr20
@@ -1704,14 +1704,14 @@ capf learning-curve --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG00
 capf importance --tables results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --feature-sets agnostic agnostic_rank --model LGB --config config/default.yaml --out results/extra/importance_chr20
 ```
 - finished: 2026-12-08 12:53:43, duration 10 min 56 s, exit status 0
-- note: Bloco A terminado
+- note: threshold analyses finished
 
-## Bloco B — preparação (viabilidade das ferramentas)
+## Comparison: setup (tool feasibility)
 
 - date: 2026-12-08 14:46:51 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: db785ad
+- capf repository commit: 2a24b40
 
 ```bash
 curl -sSfL -o /home/ceaul/postfilter/data/vqsr/hapmap_3.3.hg38.vcf.gz https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/hapmap_3.3.hg38.vcf.gz
@@ -1782,12 +1782,12 @@ gatk CNNScoreVariants -V 'results/HG001/chr20/norm/gatk.vcf.gz' -R '/home/ceaul/
 ```
 - finished: 2026-12-08 14:47:50, duration 0 min 2 s, exit status 2
 
-## Bloco B — preparação (viabilidade das ferramentas)
+## Comparison: setup (tool feasibility)
 
 - date: 2026-12-08 14:53:35 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 8591473
+- capf repository commit: e3c3291
 - file: `/home/ceaul/postfilter/data/vqsr/hapmap_3.3.hg38.vcf.gz`  size: 60M  md5: `d05ac6b9a247a21ce0030c7494194da9`  modified: 2026-12-08
 - file: `/home/ceaul/postfilter/data/vqsr/1000G_omni2.5.hg38.vcf.gz`  size: 51M  md5: `345b811a791f6704996b8bca4c8a16d9`  modified: 2026-12-08
 - file: `/home/ceaul/postfilter/data/vqsr/1000G_phase1.snps.high_confidence.hg38.vcf.gz`  size: 1.8G  md5: `b2979b47800b59b41920bf5432c4b2a0`  modified: 2026-12-08
@@ -1851,14 +1851,14 @@ mamba create -y -q -n deepvariant -c conda-forge -c bioconda deepvariant
 ```
 - finished: 2026-12-08 15:12:35, duration 1 min 55 s, exit status 0
 - deepvariant scripts: dv_call_variants.py dv_make_examples.py dv_postprocess_variants.py
-- note: Bloco B preparação terminada
+- note: comparison setup finished
 
-## Bloco B — preparação 2 (ambiente Python do GATK, modelo DeepVariant)
+## Comparison: setup 2 (GATK Python environment, DeepVariant model)
 
 - date: 2026-12-08 15:35:17 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
-- capf repository commit: 74c4a81
+- capf repository commit: 6b65583
 
 ```bash
 curl -sSfL -o /home/ceaul/postfilter/data/tools/gatk-4.6.2.0.zip https://github.com/broadinstitute/gatk/releases/download/4.6.2.0/gatk-4.6.2.0.zip
@@ -1952,15 +1952,15 @@ conda run --no-capture-output -n deepvariant dv_postprocess_variants.py --ref /h
 ```
 - finished: 2026-12-08 15:41:56, duration 0 min 2 s, exit status 2
 - deepvariant test calls: 0
-- note: Bloco B preparação 2 terminada
+- note: comparison setup 2 finished
 
-## Bloco B — VQSR no genoma completo (GATK, HG001)
+## Comparison: VQSR on the whole genome (GATK, HG001)
 
 - date: 2026-12-08 16:36:25 WET
 - host: CHU04  user: ceaul
 - working directory: /home/ceaul/postfilter/capf
 - capf repository commit: e7d9400
-- note: Recursos de treino do VQSR: HapMap 3.3, Omni 2.5, 1000G fase 1 (SNPs); Mills e Axiom Exome Plus (indels). Não usam os labels GIAB. HapMap e Omni incluem genótipos de NA12878, como no uso habitual do VQSR.
+- note: VQSR training resources: HapMap 3.3, Omni 2.5, 1000G phase 1 (SNPs); Mills and Axiom Exome Plus (indels). They do not use the GIAB labels. HapMap and Omni include NA12878 genotypes, as in the usual use of VQSR.
 
 ```bash
 set -o pipefail; bcftools view -t 'chr1,chr2,chr3,chr4,chr5,chr6,chr7,chr8,chr9,chr10,chr11,chr12,chr13,chr14,chr15,chr16,chr17,chr18,chr19,chr20,chr21,chr22' '/home/ceaul/postfilter/data/wgs/NA12878.wgs.gatk.vcf.gz' -Ou | bcftools reheader --fai '/home/ceaul/postfilter/data/ref/GRCh38.fa.fai' | bcftools view -Oz -o 'results/blocoB/vqsr/input.vcf.gz' && tabix -f -p vcf 'results/blocoB/vqsr/input.vcf.gz'
@@ -1997,7 +1997,7 @@ capf annotate-score --vcf results/blocoB/vqsr/vqsr.norm.vcf.gz --tags VQSLOD --t
 ```
 - finished: 2026-12-08 17:15:19, duration 9 min 1 s, exit status 0
 
-## Bloco B — NVScoreVariants (CNN 1D e 2D), chr20 GATK
+## Comparison: NVScoreVariants (CNN 1D and 2D), chr20 GATK
 
 - date: 2026-12-08 17:15:19 WET
 - host: CHU04  user: ceaul
@@ -2064,7 +2064,7 @@ capf annotate-score --vcf results/blocoB/nv/HG005/2d.vcf.gz --tags CNN_2D --tabl
 ```
 - finished: 2026-12-08 21:39:32, duration 0 min 17 s, exit status 0
 
-## Bloco B — Clair3 e DeepVariant (chr20)
+## Comparison: Clair3 and DeepVariant (chr20)
 
 - date: 2026-12-08 21:39:32 WET
 - host: CHU04  user: ceaul
@@ -2075,7 +2075,7 @@ capf annotate-score --vcf results/blocoB/nv/HG005/2d.vcf.gz --tags CNN_2D --tabl
 workflow/run_sample.sh config/samples.tsv HG001
 ```
 
-## run_sample.sh — HG001, chr20
+## run_sample.sh: HG001, chr20
 
 - date: 2026-12-08 21:39:32 WET
 - host: CHU04  user: ceaul
@@ -2239,7 +2239,7 @@ capf build-table --calls results/HG001/chr20/vcfeval/clair3.genotype/calls.vcf.g
 workflow/run_sample.sh config/samples.tsv HG002
 ```
 
-## run_sample.sh — HG002, chr20
+## run_sample.sh: HG002, chr20
 
 - date: 2026-12-08 23:27:47 WET
 - host: CHU04  user: ceaul
@@ -2399,7 +2399,7 @@ capf build-table --calls results/HG002/chr20/vcfeval/clair3.genotype/calls.vcf.g
 - note: run_sample.sh finished for HG002
 - finished: 2026-12-09 01:21:37, duration 113 min 50 s, exit status 0
 
-## Bloco B — análise
+## Comparison: analysis
 
 - date: 2026-12-09 01:21:37 WET
 - host: CHU04  user: ceaul
@@ -2445,9 +2445,9 @@ capf external --train results/HG001/chr20/tables/clair3.tsv.gz --test results/HG
 capf external --train results/HG001/chr20/tables/deepvariant.tsv.gz --test results/HG002/chr20/tables/deepvariant.tsv.gz --models LGB --feature-sets native agnostic agnostic_rank evidence --thresholds inner_cv quantile conformal --config config/default.yaml --out results/extra/blocoB/external_deepvariant_HG002
 ```
 - finished: 2026-12-09 01:42:57, duration 0 min 42 s, exit status 0
-- note: Bloco B terminado
+- note: comparison finished
 
-## Bloco B — NVScoreVariants 1D no genoma completo (GATK, HG001)
+## Comparison: NVScoreVariants 1D on the whole genome (GATK, HG001)
 
 - date: 2026-12-09 09:31:30 WET
 - host: CHU04  user: ceaul
@@ -2469,7 +2469,7 @@ capf annotate-score --vcf results/blocoB/nv/WGS/1d.norm.vcf.gz --tags CNN_1D --t
 ```
 - finished: 2026-12-09 11:36:11, duration 8 min 54 s, exit status 0
 
-## Bloco B — análise
+## Comparison: analysis
 
 - date: 2026-12-09 11:36:11 WET
 - host: CHU04  user: ceaul
@@ -2515,9 +2515,9 @@ capf external --train results/HG001/chr20/tables/clair3.tsv.gz --test results/HG
 capf external --train results/HG001/chr20/tables/deepvariant.tsv.gz --test results/HG002/chr20/tables/deepvariant.tsv.gz --models LGB --feature-sets native agnostic agnostic_rank evidence --thresholds inner_cv quantile conformal --config config/default.yaml --out results/extra/blocoB/external_deepvariant_HG002
 ```
 - finished: 2026-12-09 11:58:58, duration 0 min 47 s, exit status 0
-- note: Bloco B terminado
+- note: comparison finished
 
-## Bloco B — comparação com FP_CA excluídas (justa para VQSR e CNN)
+## Comparison with FP_CA excluded (fair to VQSR and CNN)
 
 - date: 2026-12-09 12:02:27 WET
 - host: CHU04  user: ceaul
@@ -2543,9 +2543,9 @@ capf external --train results/HG001/chr20/tables/gatk.tsv.gz --test results/HG00
 capf external --train results/HG001/chr20/tables/gatk.tsv.gz --test results/HG005/chr20/tables/gatk.tsv.gz --models LGB --feature-sets native agnostic agnostic_rank --thresholds inner_cv quantile --fp-ca exclude --config config/default.yaml --out results/extra/blocoB/external_gatk_cnn_HG005_fpca_exclude
 ```
 - finished: 2026-12-09 12:13:25, duration 0 min 42 s, exit status 0
-- note: Bloco B FP_CA terminado
+- note: comparison with FP_CA excluded finished
 
-## Bloco C — robustez à cobertura (HG002 chr20 subamostrado)
+## Depth: robustness to sequencing depth (HG002 chr20 subsampled)
 
 - date: 2026-12-09 12:19:11 WET
 - host: CHU04  user: ceaul
@@ -2558,7 +2558,7 @@ capf external --train results/HG001/chr20/tables/gatk.tsv.gz --test results/HG00
 workflow/run_sample.sh config/samples_depth.tsv HG002_30x
 ```
 
-## run_sample.sh — HG002_30x, chr20
+## run_sample.sh: HG002_30x, chr20
 
 - date: 2026-12-09 12:19:12 WET
 - host: CHU04  user: ceaul
@@ -2835,7 +2835,7 @@ capf external --train results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20
 workflow/run_sample.sh config/samples_depth.tsv HG002_15x
 ```
 
-## run_sample.sh — HG002_15x, chr20
+## run_sample.sh: HG002_15x, chr20
 
 - date: 2026-12-09 15:29:22 WET
 - host: CHU04  user: ceaul
@@ -3107,9 +3107,9 @@ capf build-table --calls results/HG002_15x/chr20/vcfeval/octopus.genotype/calls.
 capf external --train results/HG001/chr20/tables/gatk.tsv.gz results/HG001/chr20/tables/freebayes.tsv.gz results/HG001/chr20/tables/bcftools.tsv.gz results/HG001/chr20/tables/octopus.tsv.gz --test results/HG002_15x/chr20/tables/gatk.tsv.gz results/HG002_15x/chr20/tables/freebayes.tsv.gz results/HG002_15x/chr20/tables/bcftools.tsv.gz results/HG002_15x/chr20/tables/octopus.tsv.gz --models LGB --feature-sets native agnostic_vcf agnostic agnostic_rank evidence --thresholds inner_cv quantile conformal --config config/default.yaml --out results/extra/blocoC/external_HG002_15x
 ```
 - finished: 2026-12-09 17:54:51, duration 4 min 10 s, exit status 0
-- note: Bloco C terminado
+- note: depth analysis finished
 
-## Validação leave-one-individual-out (chr20; HG001, HG002, HG005)
+## Leave-one-individual-out validation (chr20; HG001, HG002, HG005)
 
 - date: 2026-12-09 17:57:47 WET
 - host: CHU04  user: ceaul
