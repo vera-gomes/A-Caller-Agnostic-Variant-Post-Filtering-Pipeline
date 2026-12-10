@@ -38,3 +38,5 @@
 2026-12-10 12:52:31,649 ERROR capf: failed: fig_learning: reproduce/results/extra/learning_chr20/learning_curve.tsv
 2026-12-10 12:52:31,649 ERROR capf: failed: fig_importance: reproduce/results/extra/importance_chr20/importance.tsv
 2026-12-10 12:52:31,649 ERROR capf: failed: fig_coverage: reproduce/results/extra/external_thresholds_HG002/external_metrics.tsv
+2026-12-10 12:55:43,692 INFO capf: tables: chr20, wgs, contrasts_chr20, contrasts_wgs, external, thresholds, comparison_negative, comparison_exclude, dl, e2e, coverage
+2026-12-10 12:55:43,693 INFO capf: figures: fig_ablation, fig_thresholds, fig_transfer, fig_comparison, fig_simulation, fig_learning, fig_importance, fig_coverage

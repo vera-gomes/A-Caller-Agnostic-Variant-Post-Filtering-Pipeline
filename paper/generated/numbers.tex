@@ -2,4 +2,410 @@
 % usage: \capf{table}{row}{column}, e.g. \capf{chr20}{Native annotations}{GATK}
 \makeatletter
 \newcommand{\capf}[3]{\@ifundefined{capf@#1@#2@#3}{\textbf{??}}{\csname capf@#1@#2@#3\endcsname}}
+\expandafter\def\csname capf@chr20@Native annotations@bcftools\endcsname{0.736}
+\expandafter\def\csname capf@chr20@Native annotations@FreeBayes\endcsname{0.936}
+\expandafter\def\csname capf@chr20@Native annotations@GATK\endcsname{0.771}
+\expandafter\def\csname capf@chr20@Native annotations@Octopus\endcsname{0.537}
+\expandafter\def\csname capf@chr20@Harmonised VCF evidence + caller scores@bcftools\endcsname{0.763}
+\expandafter\def\csname capf@chr20@Harmonised VCF evidence + caller scores@FreeBayes\endcsname{0.905}
+\expandafter\def\csname capf@chr20@Harmonised VCF evidence + caller scores@GATK\endcsname{0.777}
+\expandafter\def\csname capf@chr20@Harmonised VCF evidence + caller scores@Octopus\endcsname{0.598}
+\expandafter\def\csname capf@chr20@VCF evidence + context (no caller scores)@bcftools\endcsname{0.832}
+\expandafter\def\csname capf@chr20@VCF evidence + context (no caller scores)@FreeBayes\endcsname{0.929}
+\expandafter\def\csname capf@chr20@VCF evidence + context (no caller scores)@GATK\endcsname{0.895}
+\expandafter\def\csname capf@chr20@VCF evidence + context (no caller scores)@Octopus\endcsname{0.439}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller scores@bcftools\endcsname{0.891}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller scores@FreeBayes\endcsname{0.953}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller scores@GATK\endcsname{0.903}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller scores@Octopus\endcsname{0.858}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller-score ranks@bcftools\endcsname{0.876}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller-score ranks@FreeBayes\endcsname{0.950}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller-score ranks@GATK\endcsname{0.912}
+\expandafter\def\csname capf@chr20@VCF evidence + context + caller-score ranks@Octopus\endcsname{0.848}
+\expandafter\def\csname capf@chr20@Read evidence (BAM) only@bcftools\endcsname{0.720}
+\expandafter\def\csname capf@chr20@Read evidence (BAM) only@FreeBayes\endcsname{0.793}
+\expandafter\def\csname capf@chr20@Read evidence (BAM) only@GATK\endcsname{0.802}
+\expandafter\def\csname capf@chr20@Read evidence (BAM) only@Octopus\endcsname{0.741}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context (no caller scores)@bcftools\endcsname{0.898}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context (no caller scores)@FreeBayes\endcsname{0.968}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context (no caller scores)@GATK\endcsname{0.918}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context (no caller scores)@Octopus\endcsname{0.892}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller scores@bcftools\endcsname{0.913}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller scores@FreeBayes\endcsname{0.970}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller scores@GATK\endcsname{0.927}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller scores@Octopus\endcsname{0.925}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller-score ranks@bcftools\endcsname{0.907}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller-score ranks@FreeBayes\endcsname{0.968}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller-score ranks@GATK\endcsname{0.928}
+\expandafter\def\csname capf@chr20@VCF + read evidence + context + caller-score ranks@Octopus\endcsname{0.925}
+\expandafter\def\csname capf@chr20@QUAL@bcftools\endcsname{0.385}
+\expandafter\def\csname capf@chr20@QUAL@FreeBayes\endcsname{0.663}
+\expandafter\def\csname capf@chr20@QUAL@GATK\endcsname{0.303}
+\expandafter\def\csname capf@chr20@QUAL@Octopus\endcsname{0.473}
+\expandafter\def\csname capf@chr20@GATK hard filter@bcftools\endcsname{0.211}
+\expandafter\def\csname capf@chr20@GATK hard filter@FreeBayes\endcsname{0.493}
+\expandafter\def\csname capf@chr20@GATK hard filter@GATK\endcsname{0.157}
+\expandafter\def\csname capf@chr20@GATK hard filter@Octopus\endcsname{0.296}
+\expandafter\def\csname capf@chr20@False-call fraction (chance level)@bcftools\endcsname{0.016}
+\expandafter\def\csname capf@chr20@False-call fraction (chance level)@FreeBayes\endcsname{0.033}
+\expandafter\def\csname capf@chr20@False-call fraction (chance level)@GATK\endcsname{0.013}
+\expandafter\def\csname capf@chr20@False-call fraction (chance level)@Octopus\endcsname{0.014}
+\expandafter\def\csname capf@wgs@Native annotations@bcftools\endcsname{0.749}
+\expandafter\def\csname capf@wgs@Native annotations@FreeBayes\endcsname{0.955}
+\expandafter\def\csname capf@wgs@Native annotations@GATK\endcsname{0.874}
+\expandafter\def\csname capf@wgs@Native annotations@Octopus\endcsname{0.725}
+\expandafter\def\csname capf@wgs@Harmonised VCF evidence + caller scores@bcftools\endcsname{0.802}
+\expandafter\def\csname capf@wgs@Harmonised VCF evidence + caller scores@FreeBayes\endcsname{0.905}
+\expandafter\def\csname capf@wgs@Harmonised VCF evidence + caller scores@GATK\endcsname{0.865}
+\expandafter\def\csname capf@wgs@Harmonised VCF evidence + caller scores@Octopus\endcsname{0.748}
+\expandafter\def\csname capf@wgs@Sequence context + GIAB strata@bcftools\endcsname{0.358}
+\expandafter\def\csname capf@wgs@Sequence context + GIAB strata@FreeBayes\endcsname{0.352}
+\expandafter\def\csname capf@wgs@Sequence context + GIAB strata@GATK\endcsname{0.405}
+\expandafter\def\csname capf@wgs@Sequence context + GIAB strata@Octopus\endcsname{0.347}
+\expandafter\def\csname capf@wgs@VCF evidence + context (no caller scores)@bcftools\endcsname{0.849}
+\expandafter\def\csname capf@wgs@VCF evidence + context (no caller scores)@FreeBayes\endcsname{0.931}
+\expandafter\def\csname capf@wgs@VCF evidence + context (no caller scores)@GATK\endcsname{0.911}
+\expandafter\def\csname capf@wgs@VCF evidence + context (no caller scores)@Octopus\endcsname{0.540}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller scores@bcftools\endcsname{0.874}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller scores@FreeBayes\endcsname{0.949}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller scores@GATK\endcsname{0.925}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller scores@Octopus\endcsname{0.861}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller-score ranks@bcftools\endcsname{0.873}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller-score ranks@FreeBayes\endcsname{0.948}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller-score ranks@GATK\endcsname{0.925}
+\expandafter\def\csname capf@wgs@VCF evidence + context + caller-score ranks@Octopus\endcsname{0.890}
+\expandafter\def\csname capf@wgs@QUAL@bcftools\endcsname{0.315}
+\expandafter\def\csname capf@wgs@QUAL@FreeBayes\endcsname{0.587}
+\expandafter\def\csname capf@wgs@QUAL@GATK\endcsname{0.420}
+\expandafter\def\csname capf@wgs@QUAL@Octopus\endcsname{0.556}
+\expandafter\def\csname capf@wgs@GATK hard filter@bcftools\endcsname{0.163}
+\expandafter\def\csname capf@wgs@GATK hard filter@FreeBayes\endcsname{0.341}
+\expandafter\def\csname capf@wgs@GATK hard filter@GATK\endcsname{0.220}
+\expandafter\def\csname capf@wgs@GATK hard filter@Octopus\endcsname{0.332}
+\expandafter\def\csname capf@wgs@False-call fraction (chance level)@bcftools\endcsname{0.018}
+\expandafter\def\csname capf@wgs@False-call fraction (chance level)@FreeBayes\endcsname{0.038}
+\expandafter\def\csname capf@wgs@False-call fraction (chance level)@GATK\endcsname{0.019}
+\expandafter\def\csname capf@wgs@False-call fraction (chance level)@Octopus\endcsname{0.020}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/GM@bcftools\endcsname{+0.442 [+0.319, +0.558]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/GM@FreeBayes\endcsname{+0.183 [+0.145, +0.227]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/GM@GATK\endcsname{+0.421 [+0.280, +0.584]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/GM@Octopus\endcsname{+0.305 [+0.209, +0.425]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/LR@bcftools\endcsname{+0.100 [+0.048, +0.182]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/LR@FreeBayes\endcsname{+0.061 [+0.043, +0.083]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/LR@GATK\endcsname{+0.065 [+0.028, +0.181]}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/LR@Octopus\endcsname{+0.150 [+0.116, +0.195]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/RF@bcftools\endcsname{+0.033 [+0.016, +0.045]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/RF@FreeBayes\endcsname{+0.014 [+0.007, +0.020]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/RF@GATK\endcsname{+0.017 [+0.005, +0.043]}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic/RF@Octopus\endcsname{+0.037 [+0.012, +0.056]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic_vcf/LGB@bcftools\endcsname{+0.023 [+0.008, +0.040]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic_vcf/LGB@FreeBayes\endcsname{+0.018 [+0.013, +0.022]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic_vcf/LGB@GATK\endcsname{+0.024 [+0.011, +0.062]}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ agnostic_vcf/LGB@Octopus\endcsname{+0.068 [+0.049, +0.090]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ baseline/QUAL@bcftools\endcsname{+0.529 [+0.464, +0.594]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ baseline/QUAL@FreeBayes\endcsname{+0.307 [+0.275, +0.345]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ baseline/QUAL@GATK\endcsname{+0.625 [+0.567, +0.668]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ baseline/QUAL@Octopus\endcsname{+0.452 [+0.361, +0.530]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ native/LGB@bcftools\endcsname{+0.177 [+0.133, +0.224]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ native/LGB@FreeBayes\endcsname{+0.034 [+0.024, +0.045]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ native/LGB@GATK\endcsname{+0.156 [+0.083, +0.275]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic/LGB $-$ native/LGB@Octopus\endcsname{+0.389 [+0.338, +0.430]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_rank/LGB $-$ native/LGB@bcftools\endcsname{+0.171 [+0.126, +0.220]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_rank/LGB $-$ native/LGB@FreeBayes\endcsname{+0.032 [+0.022, +0.043]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_rank/LGB $-$ native/LGB@GATK\endcsname{+0.156 [+0.086, +0.266]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_rank/LGB $-$ native/LGB@Octopus\endcsname{+0.388 [+0.337, +0.430]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ harmonized/LGB@bcftools\endcsname{+0.128 [+0.096, +0.159]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ harmonized/LGB@FreeBayes\endcsname{+0.048 [+0.037, +0.059]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ harmonized/LGB@GATK\endcsname{+0.126 [+0.066, +0.212]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ harmonized/LGB@Octopus\endcsname{+0.260 [+0.225, +0.293]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ native/LGB@bcftools\endcsname{+0.154 [+0.117, +0.195]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ native/LGB@FreeBayes\endcsname{+0.016 [+0.008, +0.026]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ native/LGB@GATK\endcsname{+0.132 [+0.070, +0.222]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf/LGB $-$ native/LGB@Octopus\endcsname{+0.321 [+0.278, +0.353]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@bcftools\endcsname{-0.015 [-0.021, -0.007]*}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@FreeBayes\endcsname{-0.003 [-0.005, -0.000]}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@GATK\endcsname{+0.009 [+0.004, +0.020]}
+\expandafter\def\csname capf@contrasts_chr20@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@Octopus\endcsname{-0.010 [-0.018, +0.002]}
+\expandafter\def\csname capf@contrasts_chr20@evidence_vcf/LGB $-$ agnostic_vcf/LGB@bcftools\endcsname{-0.059 [-0.090, -0.035]*}
+\expandafter\def\csname capf@contrasts_chr20@evidence_vcf/LGB $-$ agnostic_vcf/LGB@FreeBayes\endcsname{-0.024 [-0.031, -0.018]*}
+\expandafter\def\csname capf@contrasts_chr20@evidence_vcf/LGB $-$ agnostic_vcf/LGB@GATK\endcsname{-0.008 [-0.038, +0.004]}
+\expandafter\def\csname capf@contrasts_chr20@evidence_vcf/LGB $-$ agnostic_vcf/LGB@Octopus\endcsname{-0.418 [-0.539, -0.322]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/GM@bcftools\endcsname{+0.360 [+0.320, +0.404]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/GM@FreeBayes\endcsname{+0.177 [+0.163, +0.192]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/GM@GATK\endcsname{+0.416 [+0.361, +0.458]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/GM@Octopus\endcsname{+0.578 [+0.522, +0.628]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/LR@bcftools\endcsname{+0.206 [+0.172, +0.235]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/LR@FreeBayes\endcsname{+0.190 [+0.176, +0.205]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/LR@GATK\endcsname{+0.156 [+0.113, +0.207]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ agnostic_vcf/LR@Octopus\endcsname{+0.231 [+0.189, +0.276]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ baseline/QUAL@bcftools\endcsname{+0.559 [+0.531, +0.584]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ baseline/QUAL@FreeBayes\endcsname{+0.362 [+0.338, +0.385]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ baseline/QUAL@GATK\endcsname{+0.505 [+0.465, +0.550]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ baseline/QUAL@Octopus\endcsname{+0.304 [+0.265, +0.345]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ harmonized/LGB@bcftools\endcsname{+0.072 [+0.056, +0.093]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ harmonized/LGB@FreeBayes\endcsname{+0.045 [+0.039, +0.051]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ harmonized/LGB@GATK\endcsname{+0.060 [+0.039, +0.089]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ harmonized/LGB@Octopus\endcsname{+0.113 [+0.091, +0.140]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ native/LGB@bcftools\endcsname{+0.125 [+0.092, +0.163]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ native/LGB@FreeBayes\endcsname{-0.005 [-0.009, -0.001]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ native/LGB@GATK\endcsname{+0.051 [+0.033, +0.078]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf/LGB $-$ native/LGB@Octopus\endcsname{+0.135 [+0.112, +0.167]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@bcftools\endcsname{-0.000 [-0.003, +0.003]}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@FreeBayes\endcsname{-0.001 [-0.002, +0.000]}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@GATK\endcsname{+0.000 [-0.002, +0.002]}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ agnostic_vcf/LGB@Octopus\endcsname{+0.029 [+0.018, +0.041]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ native/LGB@bcftools\endcsname{+0.125 [+0.091, +0.162]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ native/LGB@FreeBayes\endcsname{-0.006 [-0.010, -0.002]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ native/LGB@GATK\endcsname{+0.051 [+0.033, +0.080]*}
+\expandafter\def\csname capf@contrasts_wgs@agnostic_vcf_rank/LGB $-$ native/LGB@Octopus\endcsname{+0.165 [+0.140, +0.199]*}
+\expandafter\def\csname capf@contrasts_wgs@evidence_vcf/LGB $-$ agnostic_vcf/LGB@bcftools\endcsname{-0.024 [-0.032, -0.017]*}
+\expandafter\def\csname capf@contrasts_wgs@evidence_vcf/LGB $-$ agnostic_vcf/LGB@FreeBayes\endcsname{-0.018 [-0.021, -0.015]*}
+\expandafter\def\csname capf@contrasts_wgs@evidence_vcf/LGB $-$ agnostic_vcf/LGB@GATK\endcsname{-0.014 [-0.023, -0.009]*}
+\expandafter\def\csname capf@contrasts_wgs@evidence_vcf/LGB $-$ agnostic_vcf/LGB@Octopus\endcsname{-0.321 [-0.375, -0.276]*}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic@bcftools\endcsname{0.944}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic@FreeBayes\endcsname{0.978}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic@GATK\endcsname{0.949}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic@Octopus\endcsname{0.935}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic_vcf@bcftools\endcsname{0.921}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic_vcf@FreeBayes\endcsname{0.967}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic_vcf@GATK\endcsname{0.935}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): agnostic_vcf@Octopus\endcsname{0.881}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): native@bcftools\endcsname{0.806}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): native@FreeBayes\endcsname{0.956}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): native@GATK\endcsname{0.840}
+\expandafter\def\csname capf@external@HG001 (train HG002+HG005): native@Octopus\endcsname{0.681}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic@bcftools\endcsname{0.933}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic@FreeBayes\endcsname{0.977}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic@GATK\endcsname{0.944}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic@Octopus\endcsname{0.922}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic_vcf@bcftools\endcsname{0.912}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic_vcf@FreeBayes\endcsname{0.964}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic_vcf@GATK\endcsname{0.910}
+\expandafter\def\csname capf@external@HG002 (train HG001): agnostic_vcf@Octopus\endcsname{0.843}
+\expandafter\def\csname capf@external@HG002 (train HG001): native@bcftools\endcsname{0.807}
+\expandafter\def\csname capf@external@HG002 (train HG001): native@FreeBayes\endcsname{0.957}
+\expandafter\def\csname capf@external@HG002 (train HG001): native@GATK\endcsname{0.797}
+\expandafter\def\csname capf@external@HG002 (train HG001): native@Octopus\endcsname{0.608}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic@bcftools\endcsname{0.932}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic@FreeBayes\endcsname{0.979}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic@GATK\endcsname{0.941}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic@Octopus\endcsname{0.921}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic_vcf@bcftools\endcsname{0.919}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic_vcf@FreeBayes\endcsname{0.967}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic_vcf@GATK\endcsname{0.914}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): agnostic_vcf@Octopus\endcsname{0.846}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): native@bcftools\endcsname{0.795}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): native@FreeBayes\endcsname{0.956}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): native@GATK\endcsname{0.798}
+\expandafter\def\csname capf@external@HG002 (train HG001+HG005): native@Octopus\endcsname{0.552}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic@bcftools\endcsname{0.921}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic@FreeBayes\endcsname{0.956}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic@GATK\endcsname{0.937}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic@Octopus\endcsname{0.902}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic_vcf@bcftools\endcsname{0.882}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic_vcf@FreeBayes\endcsname{0.937}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic_vcf@GATK\endcsname{0.934}
+\expandafter\def\csname capf@external@HG005 (train HG001): agnostic_vcf@Octopus\endcsname{0.701}
+\expandafter\def\csname capf@external@HG005 (train HG001): native@bcftools\endcsname{0.720}
+\expandafter\def\csname capf@external@HG005 (train HG001): native@FreeBayes\endcsname{0.935}
+\expandafter\def\csname capf@external@HG005 (train HG001): native@GATK\endcsname{0.857}
+\expandafter\def\csname capf@external@HG005 (train HG001): native@Octopus\endcsname{0.541}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic@bcftools\endcsname{0.928}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic@FreeBayes\endcsname{0.965}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic@GATK\endcsname{0.942}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic@Octopus\endcsname{0.915}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic_vcf@bcftools\endcsname{0.900}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic_vcf@FreeBayes\endcsname{0.957}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic_vcf@GATK\endcsname{0.943}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): agnostic_vcf@Octopus\endcsname{0.736}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): native@bcftools\endcsname{0.731}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): native@FreeBayes\endcsname{0.948}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): native@GATK\endcsname{0.861}
+\expandafter\def\csname capf@external@HG005 (train HG001+HG002): native@Octopus\endcsname{0.540}
+\expandafter\def\csname capf@thresholds@HG001 chr20 (within sample): Transferred threshold@target 0.9\endcsname{0.667--0.784}
+\expandafter\def\csname capf@thresholds@HG001 chr20 (within sample): Transferred threshold@target 0.99\endcsname{0.983--0.987}
+\expandafter\def\csname capf@thresholds@HG001 chr20 (within sample): Split conformal@target 0.9\endcsname{0.902--0.909}
+\expandafter\def\csname capf@thresholds@HG001 chr20 (within sample): Split conformal@target 0.99\endcsname{0.991--0.992}
+\expandafter\def\csname capf@thresholds@HG001 genome (within sample): Transferred threshold@target 0.9\endcsname{0.888--0.898}
+\expandafter\def\csname capf@thresholds@HG001 genome (within sample): Transferred threshold@target 0.99\endcsname{0.990--0.991}
+\expandafter\def\csname capf@thresholds@HG001 genome (within sample): Split conformal@target 0.9\endcsname{0.890--0.894}
+\expandafter\def\csname capf@thresholds@HG001 genome (within sample): Split conformal@target 0.99\endcsname{0.989--0.990}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Transferred threshold@target 0.9\endcsname{0.735--0.819}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Transferred threshold@target 0.99\endcsname{0.979--0.986}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Split conformal@target 0.9\endcsname{0.893--0.898}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Split conformal@target 0.99\endcsname{0.988--0.989}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Quantile matching (label-free)@target 0.9\endcsname{0.900--0.904}
+\expandafter\def\csname capf@thresholds@HG002 (new individual): Quantile matching (label-free)@target 0.99\endcsname{0.990--0.993}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Transferred threshold@target 0.9\endcsname{0.456--0.545}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Transferred threshold@target 0.99\endcsname{0.950--0.975}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Split conformal@target 0.9\endcsname{0.516--0.781}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Split conformal@target 0.99\endcsname{0.955--0.989}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Quantile matching (label-free)@target 0.9\endcsname{0.897--0.900}
+\expandafter\def\csname capf@thresholds@HG005 (new individual): Quantile matching (label-free)@target 0.99\endcsname{0.988--0.990}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Transferred threshold@target 0.9\endcsname{0.654--0.735}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Transferred threshold@target 0.99\endcsname{0.966--0.976}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Split conformal@target 0.9\endcsname{0.814--0.857}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Split conformal@target 0.99\endcsname{0.979--0.985}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Quantile matching (label-free)@target 0.9\endcsname{0.899--0.914}
+\expandafter\def\csname capf@thresholds@HG002 at 30x (new depth): Quantile matching (label-free)@target 0.99\endcsname{0.989--0.999}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Transferred threshold@target 0.9\endcsname{0.348--0.412}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Transferred threshold@target 0.99\endcsname{0.802--0.893}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Split conformal@target 0.9\endcsname{0.433--0.641}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Split conformal@target 0.99\endcsname{0.879--0.948}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Quantile matching (label-free)@target 0.9\endcsname{0.898--0.953}
+\expandafter\def\csname capf@thresholds@HG002 at 15x (new depth): Quantile matching (label-free)@target 0.99\endcsname{0.986--0.999}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller-score ranks@chr20, HG001\endcsname{0.919}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller-score ranks@HG002 (trained HG001)\endcsname{0.939}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller-score ranks@HG005 (trained HG001)\endcsname{0.937}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller scores@chr20, HG001\endcsname{0.915}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller scores@HG002 (trained HG001)\endcsname{0.944}
+\expandafter\def\csname capf@comparison_negative@VCF + read evidence + context + caller scores@HG005 (trained HG001)\endcsname{0.937}
+\expandafter\def\csname capf@comparison_negative@VCF evidence + context + caller-score ranks@Genome, HG001\endcsname{0.920}
+\expandafter\def\csname capf@comparison_negative@Native annotations@Genome, HG001\endcsname{0.870}
+\expandafter\def\csname capf@comparison_negative@Native annotations@chr20, HG001\endcsname{0.761}
+\expandafter\def\csname capf@comparison_negative@Native annotations@HG002 (trained HG001)\endcsname{0.797}
+\expandafter\def\csname capf@comparison_negative@Native annotations@HG005 (trained HG001)\endcsname{0.857}
+\expandafter\def\csname capf@comparison_negative@CNN 2D@chr20, HG001\endcsname{0.592}
+\expandafter\def\csname capf@comparison_negative@CNN 2D@HG002 (trained HG001)\endcsname{0.530}
+\expandafter\def\csname capf@comparison_negative@CNN 2D@HG005 (trained HG001)\endcsname{0.619}
+\expandafter\def\csname capf@comparison_negative@CNN 1D@Genome, HG001\endcsname{0.642}
+\expandafter\def\csname capf@comparison_negative@CNN 1D@chr20, HG001\endcsname{0.625}
+\expandafter\def\csname capf@comparison_negative@CNN 1D@HG002 (trained HG001)\endcsname{0.551}
+\expandafter\def\csname capf@comparison_negative@CNN 1D@HG005 (trained HG001)\endcsname{0.646}
+\expandafter\def\csname capf@comparison_negative@VQSR (PASS)@Genome, HG001\endcsname{0.215}
+\expandafter\def\csname capf@comparison_negative@VQSR (VQSLOD)@Genome, HG001\endcsname{0.346}
+\expandafter\def\csname capf@comparison_negative@QUAL@Genome, HG001\endcsname{0.420}
+\expandafter\def\csname capf@comparison_negative@QUAL@chr20, HG001\endcsname{0.303}
+\expandafter\def\csname capf@comparison_negative@QUAL@HG002 (trained HG001)\endcsname{0.278}
+\expandafter\def\csname capf@comparison_negative@QUAL@HG005 (trained HG001)\endcsname{0.316}
+\expandafter\def\csname capf@comparison_negative@GATK hard filter@Genome, HG001\endcsname{0.220}
+\expandafter\def\csname capf@comparison_negative@GATK hard filter@chr20, HG001\endcsname{0.157}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller-score ranks@chr20, HG001\endcsname{0.933}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller-score ranks@HG002 (trained HG001)\endcsname{0.961}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller-score ranks@HG005 (trained HG001)\endcsname{0.952}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller scores@chr20, HG001\endcsname{0.931}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller scores@HG002 (trained HG001)\endcsname{0.963}
+\expandafter\def\csname capf@comparison_exclude@VCF + read evidence + context + caller scores@HG005 (trained HG001)\endcsname{0.949}
+\expandafter\def\csname capf@comparison_exclude@VCF evidence + context + caller-score ranks@Genome, HG001\endcsname{0.936}
+\expandafter\def\csname capf@comparison_exclude@Native annotations@Genome, HG001\endcsname{0.891}
+\expandafter\def\csname capf@comparison_exclude@Native annotations@chr20, HG001\endcsname{0.775}
+\expandafter\def\csname capf@comparison_exclude@Native annotations@HG002 (trained HG001)\endcsname{0.844}
+\expandafter\def\csname capf@comparison_exclude@Native annotations@HG005 (trained HG001)\endcsname{0.897}
+\expandafter\def\csname capf@comparison_exclude@CNN 2D@chr20, HG001\endcsname{0.724}
+\expandafter\def\csname capf@comparison_exclude@CNN 2D@HG002 (trained HG001)\endcsname{0.681}
+\expandafter\def\csname capf@comparison_exclude@CNN 2D@HG005 (trained HG001)\endcsname{0.753}
+\expandafter\def\csname capf@comparison_exclude@CNN 1D@Genome, HG001\endcsname{0.734}
+\expandafter\def\csname capf@comparison_exclude@CNN 1D@chr20, HG001\endcsname{0.703}
+\expandafter\def\csname capf@comparison_exclude@CNN 1D@HG002 (trained HG001)\endcsname{0.641}
+\expandafter\def\csname capf@comparison_exclude@CNN 1D@HG005 (trained HG001)\endcsname{0.745}
+\expandafter\def\csname capf@comparison_exclude@VQSR (PASS)@Genome, HG001\endcsname{0.251}
+\expandafter\def\csname capf@comparison_exclude@VQSR (VQSLOD)@Genome, HG001\endcsname{0.379}
+\expandafter\def\csname capf@comparison_exclude@QUAL@Genome, HG001\endcsname{0.470}
+\expandafter\def\csname capf@comparison_exclude@QUAL@chr20, HG001\endcsname{0.350}
+\expandafter\def\csname capf@comparison_exclude@QUAL@HG002 (trained HG001)\endcsname{0.329}
+\expandafter\def\csname capf@comparison_exclude@QUAL@HG005 (trained HG001)\endcsname{0.363}
+\expandafter\def\csname capf@comparison_exclude@GATK hard filter@Genome, HG001\endcsname{0.269}
+\expandafter\def\csname capf@comparison_exclude@GATK hard filter@chr20, HG001\endcsname{0.185}
+\expandafter\def\csname capf@dl@Within caller: Native annotations@Clair3\endcsname{0.309}
+\expandafter\def\csname capf@dl@Within caller: Native annotations@DeepVariant\endcsname{0.124}
+\expandafter\def\csname capf@dl@Within caller: QUAL@Clair3\endcsname{0.245}
+\expandafter\def\csname capf@dl@Within caller: QUAL@DeepVariant\endcsname{0.044}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context (no caller scores)@Clair3\endcsname{0.714}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context (no caller scores)@DeepVariant\endcsname{0.723}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context + caller scores@Clair3\endcsname{0.745}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context + caller scores@DeepVariant\endcsname{0.724}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context + caller-score ranks@Clair3\endcsname{0.750}
+\expandafter\def\csname capf@dl@Within caller: VCF + read evidence + context + caller-score ranks@DeepVariant\endcsname{0.723}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context (no caller scores)@Clair3\endcsname{0.646}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context (no caller scores)@DeepVariant\endcsname{0.673}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context + caller scores@Clair3\endcsname{0.335}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context + caller scores@DeepVariant\endcsname{0.175}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context + caller-score ranks@Clair3\endcsname{0.636}
+\expandafter\def\csname capf@dl@Unseen caller: VCF + read evidence + context + caller-score ranks@DeepVariant\endcsname{0.593}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context (no caller scores)@Clair3\endcsname{0.990}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context (no caller scores)@DeepVariant\endcsname{0.990}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller scores@Clair3\endcsname{0.117}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller scores@DeepVariant\endcsname{0.167}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller-score ranks@Clair3\endcsname{0.942}
+\expandafter\def\csname capf@dl@Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller-score ranks@DeepVariant\endcsname{0.948}
+\expandafter\def\csname capf@e2e@bcftools, none@Precision\endcsname{0.9816}
+\expandafter\def\csname capf@e2e@bcftools, none@Recall\endcsname{0.9869}
+\expandafter\def\csname capf@e2e@bcftools, none@False calls\endcsname{1535.0000}
+\expandafter\def\csname capf@e2e@bcftools, none@F1\endcsname{0.9843}
+\expandafter\def\csname capf@e2e@bcftools, agnostic model@Precision\endcsname{0.9963}
+\expandafter\def\csname capf@e2e@bcftools, agnostic model@Recall\endcsname{0.9776}
+\expandafter\def\csname capf@e2e@bcftools, agnostic model@False calls\endcsname{304.0000}
+\expandafter\def\csname capf@e2e@bcftools, agnostic model@F1\endcsname{0.9868}
+\expandafter\def\csname capf@e2e@FreeBayes, none@Precision\endcsname{0.9627}
+\expandafter\def\csname capf@e2e@FreeBayes, none@Recall\endcsname{0.9852}
+\expandafter\def\csname capf@e2e@FreeBayes, none@False calls\endcsname{3115.0000}
+\expandafter\def\csname capf@e2e@FreeBayes, none@F1\endcsname{0.9738}
+\expandafter\def\csname capf@e2e@FreeBayes, agnostic model@Precision\endcsname{0.9952}
+\expandafter\def\csname capf@e2e@FreeBayes, agnostic model@Recall\endcsname{0.9783}
+\expandafter\def\csname capf@e2e@FreeBayes, agnostic model@False calls\endcsname{386.0000}
+\expandafter\def\csname capf@e2e@FreeBayes, agnostic model@F1\endcsname{0.9867}
+\expandafter\def\csname capf@e2e@GATK, none@Precision\endcsname{0.9866}
+\expandafter\def\csname capf@e2e@GATK, none@Recall\endcsname{0.9914}
+\expandafter\def\csname capf@e2e@GATK, none@False calls\endcsname{1118.0000}
+\expandafter\def\csname capf@e2e@GATK, none@F1\endcsname{0.9890}
+\expandafter\def\csname capf@e2e@GATK, agnostic model@Precision\endcsname{0.9986}
+\expandafter\def\csname capf@e2e@GATK, agnostic model@Recall\endcsname{0.9812}
+\expandafter\def\csname capf@e2e@GATK, agnostic model@False calls\endcsname{116.0000}
+\expandafter\def\csname capf@e2e@GATK, agnostic model@F1\endcsname{0.9898}
+\expandafter\def\csname capf@e2e@Octopus, none@Precision\endcsname{0.9854}
+\expandafter\def\csname capf@e2e@Octopus, none@Recall\endcsname{0.9925}
+\expandafter\def\csname capf@e2e@Octopus, none@False calls\endcsname{1227.0000}
+\expandafter\def\csname capf@e2e@Octopus, none@F1\endcsname{0.9889}
+\expandafter\def\csname capf@e2e@Octopus, agnostic model@Precision\endcsname{0.9983}
+\expandafter\def\csname capf@e2e@Octopus, agnostic model@Recall\endcsname{0.9824}
+\expandafter\def\csname capf@e2e@Octopus, agnostic model@False calls\endcsname{136.0000}
+\expandafter\def\csname capf@e2e@Octopus, agnostic model@F1\endcsname{0.9903}
+\expandafter\def\csname capf@e2e@Clair3, none@Precision\endcsname{0.9915}
+\expandafter\def\csname capf@e2e@Clair3, none@Recall\endcsname{0.9793}
+\expandafter\def\csname capf@e2e@Clair3, none@False calls\endcsname{696.0000}
+\expandafter\def\csname capf@e2e@Clair3, none@F1\endcsname{0.9854}
+\expandafter\def\csname capf@e2e@Clair3, agnostic model@Precision\endcsname{0.9983}
+\expandafter\def\csname capf@e2e@Clair3, agnostic model@Recall\endcsname{0.9698}
+\expandafter\def\csname capf@e2e@Clair3, agnostic model@False calls\endcsname{136.0000}
+\expandafter\def\csname capf@e2e@Clair3, agnostic model@F1\endcsname{0.9838}
+\expandafter\def\csname capf@e2e@DeepVariant, none@Precision\endcsname{0.9937}
+\expandafter\def\csname capf@e2e@DeepVariant, none@Recall\endcsname{0.9926}
+\expandafter\def\csname capf@e2e@DeepVariant, none@False calls\endcsname{523.0000}
+\expandafter\def\csname capf@e2e@DeepVariant, none@F1\endcsname{0.9931}
+\expandafter\def\csname capf@e2e@DeepVariant, agnostic model@Precision\endcsname{0.9985}
+\expandafter\def\csname capf@e2e@DeepVariant, agnostic model@Recall\endcsname{0.9827}
+\expandafter\def\csname capf@e2e@DeepVariant, agnostic model@False calls\endcsname{126.0000}
+\expandafter\def\csname capf@e2e@DeepVariant, agnostic model@F1\endcsname{0.9905}
+\expandafter\def\csname capf@coverage@15x: Native annotations@bcftools\endcsname{0.281}
+\expandafter\def\csname capf@coverage@15x: Native annotations@FreeBayes\endcsname{0.815}
+\expandafter\def\csname capf@coverage@15x: Native annotations@GATK\endcsname{0.210}
+\expandafter\def\csname capf@coverage@15x: Native annotations@Octopus\endcsname{0.277}
+\expandafter\def\csname capf@coverage@15x: QUAL@bcftools\endcsname{0.120}
+\expandafter\def\csname capf@coverage@15x: QUAL@FreeBayes\endcsname{0.838}
+\expandafter\def\csname capf@coverage@15x: QUAL@GATK\endcsname{0.072}
+\expandafter\def\csname capf@coverage@15x: QUAL@Octopus\endcsname{0.320}
+\expandafter\def\csname capf@coverage@15x: VCF + read evidence + context + caller scores@bcftools\endcsname{0.688}
+\expandafter\def\csname capf@coverage@15x: VCF + read evidence + context + caller scores@FreeBayes\endcsname{0.953}
+\expandafter\def\csname capf@coverage@15x: VCF + read evidence + context + caller scores@GATK\endcsname{0.566}
+\expandafter\def\csname capf@coverage@15x: VCF + read evidence + context + caller scores@Octopus\endcsname{0.603}
+\expandafter\def\csname capf@coverage@30x: Native annotations@bcftools\endcsname{0.701}
+\expandafter\def\csname capf@coverage@30x: Native annotations@FreeBayes\endcsname{0.946}
+\expandafter\def\csname capf@coverage@30x: Native annotations@GATK\endcsname{0.668}
+\expandafter\def\csname capf@coverage@30x: Native annotations@Octopus\endcsname{0.527}
+\expandafter\def\csname capf@coverage@30x: QUAL@bcftools\endcsname{0.273}
+\expandafter\def\csname capf@coverage@30x: QUAL@FreeBayes\endcsname{0.741}
+\expandafter\def\csname capf@coverage@30x: QUAL@GATK\endcsname{0.211}
+\expandafter\def\csname capf@coverage@30x: QUAL@Octopus\endcsname{0.426}
+\expandafter\def\csname capf@coverage@30x: VCF + read evidence + context + caller scores@bcftools\endcsname{0.890}
+\expandafter\def\csname capf@coverage@30x: VCF + read evidence + context + caller scores@FreeBayes\endcsname{0.978}
+\expandafter\def\csname capf@coverage@30x: VCF + read evidence + context + caller scores@GATK\endcsname{0.903}
+\expandafter\def\csname capf@coverage@30x: VCF + read evidence + context + caller scores@Octopus\endcsname{0.880}
+\expandafter\def\csname capf@coverage@46x: Native annotations@bcftools\endcsname{0.807}
+\expandafter\def\csname capf@coverage@46x: Native annotations@FreeBayes\endcsname{0.957}
+\expandafter\def\csname capf@coverage@46x: Native annotations@GATK\endcsname{0.797}
+\expandafter\def\csname capf@coverage@46x: Native annotations@Octopus\endcsname{0.608}
+\expandafter\def\csname capf@coverage@46x: VCF + read evidence + context + caller scores@bcftools\endcsname{0.933}
+\expandafter\def\csname capf@coverage@46x: VCF + read evidence + context + caller scores@FreeBayes\endcsname{0.977}
+\expandafter\def\csname capf@coverage@46x: VCF + read evidence + context + caller scores@GATK\endcsname{0.944}
+\expandafter\def\csname capf@coverage@46x: VCF + read evidence + context + caller scores@Octopus\endcsname{0.922}
 \makeatother

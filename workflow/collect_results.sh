@@ -13,17 +13,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SRC=${1:-results}
 DST=${2:-reproduce/results}
-rm -rf "$DST"; mkdir -p "$DST"
+DST=$(mkdir -p "$DST" && cd "$DST" && pwd)   # absolute, so it survives the cd below
+rm -rf "${DST:?}"/*
+LIST=$(mktemp)
 cd "$SRC"
-find . -type f \( -name "metrics.tsv" -o -name "external_metrics.tsv" -o -name "transfer_metrics.tsv" \
+# find may report unreadable or dangling entries; that must not stop the copy
+{ find . -type f \( -name "metrics.tsv" -o -name "external_metrics.tsv" -o -name "transfer_metrics.tsv" \
   -o -name "contrasts.tsv" -o -name "learning_curve.tsv" -o -name "importance.tsv" \
   -o -name "shift_diagnostics.tsv" -o -name "fp_ca_counts.tsv" -o -name "simulation_summary.tsv" \
   -o -name "availability.tsv" -o -name "summary.txt" -o -name "*.tranches" -o -name "run_info.json" \
   -o -name "samples_depth.tsv" \) \
-  | grep -v -E "_old/|_semstrat/|/figures/|blocoB_setup/" | sort > /tmp/collect_list.txt
-while read -r f; do mkdir -p "../$DST/$(dirname "$f")"; cp "$f" "../$DST/$f"; done < /tmp/collect_list.txt
-cp NOTEBOOK.md "../$DST/" 2>/dev/null || true
-cp environment.*.lock.yml "../$DST/" 2>/dev/null || true
-cd ..
+  2>/dev/null || true; } | { grep -v -E "_old/|_semstrat/|/figures/|blocoB_setup/" || true; } | sort > "$LIST"
+[[ -s "$LIST" ]] || { echo "no result files found under $SRC" >&2; exit 1; }
+while read -r f; do mkdir -p "$DST/$(dirname "$f")"; cp "$f" "$DST/$f"; done < "$LIST"
+cp NOTEBOOK.md "$DST/" 2>/dev/null || true
+cp environment.*.lock.yml "$DST/" 2>/dev/null || true
 (cd "$DST" && find . -type f ! -name MD5SUMS | sort | xargs md5sum > MD5SUMS)
-echo "copied $(wc -l < /tmp/collect_list.txt) result files to $DST ($(du -sh "$DST" | cut -f1))"
+echo "copied $(wc -l < "$LIST") result files to $DST ($(du -sh "$DST" | cut -f1))"
+rm -f "$LIST"

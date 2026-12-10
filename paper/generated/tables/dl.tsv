@@ -1,0 +1,12 @@
+ROW	Clair3	DeepVariant
+Within caller: Native annotations	0.3094561286468124	0.1242513710095894
+Within caller: QUAL	0.2454857523068787	0.0443218235999779
+Within caller: VCF + read evidence + context (no caller scores)	0.7137070806155021	0.7228964459802641
+Within caller: VCF + read evidence + context + caller scores	0.7446675260266337	0.7239468131539393
+Within caller: VCF + read evidence + context + caller-score ranks	0.7497604707964329	0.7226720396418362
+Unseen caller: VCF + read evidence + context (no caller scores)	0.6464171839792241	0.6732302726603169
+Unseen caller: VCF + read evidence + context + caller scores	0.3349534755934492	0.1745638012032966
+Unseen caller: VCF + read evidence + context + caller-score ranks	0.636084370205675	0.5929314685091934
+Unseen caller, sensitivity at 0.99: VCF + read evidence + context (no caller scores)	0.9903632694248234	0.9899143340970216
+Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller scores	0.116523713420787	0.1674718597469867
+Unseen caller, sensitivity at 0.99: VCF + read evidence + context + caller-score ranks	0.9417507568113016	0.947828468971013
