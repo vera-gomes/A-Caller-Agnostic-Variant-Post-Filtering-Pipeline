@@ -178,12 +178,13 @@ def prespecified_contrasts(stats_dir: Path, contrasts: List[List[str]]) -> pd.Da
 
     from scipy.stats import norm
 
+    from .evaluation import normalize_legacy
     from .stats import holm
 
     rows = []
     for f in sorted(glob.glob(str(stats_dir / "*.bootstrap.tsv"))):
         caller = Path(f).name.split(".")[0]
-        b = pd.read_csv(f, sep="\t")
+        b = normalize_legacy(pd.read_csv(f, sep="\t"))
         pairs = b[b["MODEL_B"].notna()]
         for a, c in contrasts:
             for metric, g in pairs.groupby("METRIC"):
@@ -290,7 +291,7 @@ def cmd_evaluate(args) -> None:
         scored = oof[~oof["MODEL"].isin(["CALLER_FILTER", "HARD_FILTER"])]
         wide = wide_by_model(scored, caller)
         _save(pairwise_tests(wide, keep_main), out / "stats" / f"{caller}.pairwise_tests.tsv")
-        boot = [paired_bootstrap(wide, "ARTEFACT_AP", None, n_boot, block, seed),
+        boot = [paired_bootstrap(wide, "FALSE_CALL_AP", None, n_boot, block, seed),
                 paired_bootstrap(wide, "PRECISION", keep_main, n_boot, block, seed)]
         _save(pd.concat(boot), out / "stats" / f"{caller}.bootstrap.tsv")
         audit = audit_table(scored, keep_main)
@@ -596,7 +597,7 @@ def cmd_reassess(args) -> None:
         metrics.append(summarize(oof, None, strata))
         scored = oof[~oof["MODEL"].isin(["CALLER_FILTER", "HARD_FILTER"])]
         wide = wide_by_model(scored, caller)
-        boot = [paired_bootstrap(wide, "ARTEFACT_AP", None, n_boot, block, seed),
+        boot = [paired_bootstrap(wide, "FALSE_CALL_AP", None, n_boot, block, seed),
                 paired_bootstrap(wide, "PRECISION", keep_main, n_boot, block, seed)]
         _save(pd.concat(boot), out / "stats" / f"{caller}.bootstrap.tsv")
         del oof, scored, wide

@@ -118,26 +118,25 @@ bounds what any transfer method can achieve. Performance is summarised by
 the mean over replicates with its Monte Carlo standard error.
 
 % ---------------------------------------------------------------------
-% Results. PROVISIONAL: numbers from a 50-replicate preview run; replace
-% with results/simulation/simulation_summary.tsv (100 replicates) from
-% CHU04. Monte Carlo standard errors were below 0.006 for average
-% precision and below 0.0005 for achieved sensitivity.
+% Results: 100 replicates per scenario (results/simulation/
+% simulation_summary.tsv). Monte Carlo standard errors were at most 0.004
+% for average precision and 0.0004 for achieved sensitivity.
 % ---------------------------------------------------------------------
 
 When the target caller had the same calibration and composition as the
 source, the three transferred filters based on the caller score performed as
 well as the oracle: with LightGBM the average precision for false calls was
-$0.880$ for both the raw and the rank features against $0.878$ for the oracle,
+$0.880$ for both the raw and the rank features against $0.874$ for the oracle,
 so that the rank transformation cost nothing when it was not needed. A change
 of calibration left the rank filter unaffected, as Proposition~\ref{prop:rank}
-predicts, with average precision between $0.882$ and $0.887$ across the three
-monotone recalibrations, whereas the raw filter fell to $0.763$ under a change
+predicts, with average precision between $0.883$ and $0.885$ across the three
+monotone recalibrations, whereas the raw filter fell to $0.757$ under a change
 of units and to about $0.82$ under the power and logarithmic transformations.
 The effect on the operating point was larger than the effect on ranking: the
 threshold learned on the raw source scores kept almost every candidate of the
 target caller, with achieved sensitivity close to $1$ and the proportion of
-false calls removed falling from $0.88$ to $0.40$ under a change of units and to
-$0.61$ under the power transformation, while the rank filter kept its
+false calls removed falling from $0.88$ to $0.38$ under a change of units and to
+$0.60$ under the power transformation, while the rank filter kept its
 sensitivity at the target of $0.99$ and removed $0.88$ of the false calls. The
 filter based on the evidence alone was insensitive to calibration by
 construction but lost about $0.11$ in average precision, which measures the
@@ -148,11 +147,11 @@ A change of composition affected the rank filter in the way described by
 average precision stayed within $0.02$ of the oracle, but the transferred
 threshold became conservative, with achieved sensitivity of $0.993$ and $0.996$
 and a smaller proportion of false calls removed, $0.82$ and $0.77$ against
-$0.87$ for the oracle. The error is in the direction of keeping true variants,
+$0.88$ for the oracle. The error is in the direction of keeping true variants,
 because a larger proportion of false calls pushes the ranks of true variants
 upwards. When the recalibration was not monotone, no transferred filter
 approached the oracle closely and the rank filter had no advantage over the
-raw filter (average precision $0.820$ and $0.817$, oracle $0.830$), as expected
+raw filter (average precision $0.825$ and $0.823$, oracle $0.835$), as expected
 when the assumption of the proposition fails; the raw threshold then
 undershot the target sensitivity ($0.977$). Omitting the strand and
 read-position statistics lowered all filters by $0.01$ to $0.04$ without

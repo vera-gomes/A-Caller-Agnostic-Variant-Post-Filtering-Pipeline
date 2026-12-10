@@ -78,7 +78,8 @@ class Results:
         if not path.exists():
             raise FileNotFoundError(path)
         self.used[rel] = hashlib.md5(path.read_bytes()).hexdigest()
-        return pd.read_csv(path, sep="\t", **kw)
+        from .evaluation import normalize_legacy
+        return normalize_legacy(pd.read_csv(path, sep="\t", **kw))
 
     def has(self, rel: str) -> bool:
         return (self.root / rel).exists()
@@ -169,7 +170,7 @@ def table_within(r: Results, rel: str, key: str, label: str, title: str,
           | ((m["FEATURE_SET"] == "baseline") & m["MODEL"].isin(baselines))]
     m = m.assign(ROW=[_rowname(f, mo) for f, mo in zip(m["FEATURE_SET"], m["MODEL"])])
     order = [FS_LABEL[f] for f in feature_sets] + [BASELINE_LABEL[b] for b in baselines]
-    t = _by_caller(m, "ROW", "ARTEFACT_AP").reindex([o for o in order if o in set(m["ROW"])])
+    t = _by_caller(m, "ROW", "FALSE_CALL_AP").reindex([o for o in order if o in set(m["ROW"])])
     ff = m.drop_duplicates("CALLER").set_index("CALLER")["FALSE_FRACTION"]
     t.loc["False-call fraction (chance level)"] = [ff.get(c, np.nan) for c in CALLERS if CALLER_LABEL[c] in t.columns]
     return Table(key, t, f"{title} Average precision for false calls (LightGBM unless stated).", label)
@@ -177,7 +178,7 @@ def table_within(r: Results, rel: str, key: str, label: str, title: str,
 
 def table_contrasts(r: Results, rel: str, key: str, label: str, title: str) -> Table:
     c = r.tsv(rel)
-    c = c[c["METRIC"] == "ARTEFACT_AP"].copy()
+    c = c[c["METRIC"] == "FALSE_CALL_AP"].copy()
     c["Contrast"] = c["A"] + " $-$ " + c["B"]
     c["cell"] = [f"{d:+.3f} [{lo:+.3f}, {hi:+.3f}]{'*' if p < 0.05 else ''}"
                  for d, lo, hi, p in zip(c["DIFF"], c["CI_LO"], c["CI_HI"], c["P_HOLM"])]
@@ -203,7 +204,7 @@ def table_external(r: Results) -> Table:
               & (m["MODEL"] == "LGB") & m["FEATURE_SET"].isin(["agnostic", "agnostic_vcf", "native"])]
         for _, x in m.iterrows():
             rows.append({"ROW": f"{held} (train {train}): {x.FEATURE_SET}", "CALLER": x.TEST_ON,
-                         "AP": x.ARTEFACT_AP})
+                         "AP": x.FALSE_CALL_AP})
     t = _by_caller(pd.DataFrame(rows), "ROW", "AP")
     return Table("external", t, "External validation on individuals not used for training (chr20). "
                  "Average precision for false calls; operating thresholds by label-free quantile matching.",
@@ -235,7 +236,7 @@ def table_thresholds(r: Results) -> Table:
     for s in ("HG002", "HG005"):
         add(f"{s} (new individual)", r.tsv(f"extra/external_thresholds_{s}/external_metrics.tsv"), fs=("agnostic",))
     for d in ("30x", "15x"):
-        add(f"HG002 at {d} (new depth)", r.tsv(f"extra/blocoC/external_HG002_{d}/external_metrics.tsv"),
+        add(f"HG002 at {d} (new depth)", r.tsv(f"extra/depth/external_HG002_{d}/external_metrics.tsv"),
             fs=("agnostic",))
     t = pd.DataFrame(rows)
     t["cell"] = [f"{a:.3f}--{b:.3f}" for a, b in zip(t["min"], t["max"])]
@@ -253,17 +254,17 @@ def table_thresholds(r: Results) -> Table:
 def table_comparison(r: Results, fpca: str) -> Table:
     suf = "" if fpca == "negative" else "_fpca_exclude"
     cols = {}
-    wgs_rel = ("extra/blocoB/wgs_gatk_vqsr_pass_fpca_negative/metrics.tsv" if fpca == "negative"
-               else "extra/blocoB/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv")
-    for name, rel in (("Genome, HG001", wgs_rel), ("chr20, HG001", f"extra/blocoB/chr20_gatk_cnn{suf}/metrics.tsv")):
+    wgs_rel = ("extra/comparison/wgs_gatk_vqsr_pass_fpca_negative/metrics.tsv" if fpca == "negative"
+               else "extra/comparison/wgs_gatk_vqsr_pass_fpca_exclude/metrics.tsv")
+    for name, rel in (("Genome, HG001", wgs_rel), ("chr20, HG001", f"extra/comparison/chr20_gatk_cnn{suf}/metrics.tsv")):
         m = _metric(r.tsv(rel))
         m = m[m["MODEL"] != "CALLER_FILTER"]
-        cols[name] = {_rowname(f, mo): ap for f, mo, ap in zip(m["FEATURE_SET"], m["MODEL"], m["ARTEFACT_AP"])}
+        cols[name] = {_rowname(f, mo): ap for f, mo, ap in zip(m["FEATURE_SET"], m["MODEL"], m["FALSE_CALL_AP"])}
     for s in ("HG002", "HG005"):
-        m = r.tsv(f"extra/blocoB/external_gatk_cnn_{s}{suf}/external_metrics.tsv")
+        m = r.tsv(f"extra/comparison/external_gatk_cnn_{s}{suf}/external_metrics.tsv")
         m = m[(m["VARTYPE"] == "ALL") & (m["TARGET_SENSITIVITY"] == 0.99) & (m["THRESHOLD"] == "quantile")]
         cols[f"{s} (trained HG001)"] = {_rowname(f, mo): ap for f, mo, ap in
-                                        zip(m["FEATURE_SET"], m["MODEL"], m["ARTEFACT_AP"])}
+                                        zip(m["FEATURE_SET"], m["MODEL"], m["FALSE_CALL_AP"])}
     t = pd.DataFrame(cols)
     order = [FS_LABEL[k] for k in ("agnostic_rank", "agnostic", "agnostic_vcf_rank", "native")] + \
         [BASELINE_LABEL[k] for k in ("CNN_2D", "CNN_1D", "VQSR_PASS", "VQSLOD", "QUAL", "HARD_FILTER")]
@@ -275,14 +276,14 @@ def table_comparison(r: Results, fpca: str) -> Table:
 
 
 def table_dl(r: Results) -> Table:
-    m = _metric(r.tsv("extra/blocoB/chr20_dl_within/metrics.tsv"))
+    m = _metric(r.tsv("extra/comparison/chr20_dl_within/metrics.tsv"))
     m = m[((m["MODEL"] == "LGB")) | ((m["FEATURE_SET"] == "baseline") & (m["MODEL"] == "QUAL"))]
     m = m.assign(ROW=["Within caller: " + _rowname(f, mo) for f, mo in zip(m["FEATURE_SET"], m["MODEL"])])
-    t1 = _by_caller(m, "ROW", "ARTEFACT_AP", callers=["clair3", "deepvariant"])
-    tr = r.tsv("extra/blocoB/transfer_unseen/transfer_metrics.tsv")
+    t1 = _by_caller(m, "ROW", "FALSE_CALL_AP", callers=["clair3", "deepvariant"])
+    tr = r.tsv("extra/comparison/transfer_unseen/transfer_metrics.tsv")
     tr = tr[(tr["VARTYPE"] == "ALL") & (tr["TARGET_SENSITIVITY"] == 0.99) & (tr["THRESHOLD"] == "inner_cv")]
     tr = tr.assign(ROW=["Unseen caller: " + FS_LABEL.get(f, f) for f in tr["FEATURE_SET"]])
-    t2 = _by_caller(tr, "ROW", "ARTEFACT_AP", callers=["clair3", "deepvariant"], colkey="TEST_ON")
+    t2 = _by_caller(tr, "ROW", "FALSE_CALL_AP", callers=["clair3", "deepvariant"], colkey="TEST_ON")
     t3 = _by_caller(tr.assign(ROW=[x.replace("Unseen caller:", "Unseen caller, sensitivity at 0.99:")
                                    for x in tr["ROW"]]), "ROW", "FILTER_RECALL",
                     callers=["clair3", "deepvariant"], colkey="TEST_ON")
@@ -293,9 +294,9 @@ def table_dl(r: Results) -> Table:
 
 def table_e2e(r: Results) -> Table:
     rows = []
-    sources = {"gatk": "extra/blocoB/external_gatk_cnn_HG002/external_metrics.tsv",
-               "clair3": "extra/blocoB/external_clair3_HG002/external_metrics.tsv",
-               "deepvariant": "extra/blocoB/external_deepvariant_HG002/external_metrics.tsv"}
+    sources = {"gatk": "extra/comparison/external_gatk_cnn_HG002/external_metrics.tsv",
+               "clair3": "extra/comparison/external_clair3_HG002/external_metrics.tsv",
+               "deepvariant": "extra/comparison/external_deepvariant_HG002/external_metrics.tsv"}
     for c in CALLERS + ["clair3", "deepvariant"]:
         v = r.vcfeval("HG002", c)
         rec0 = v["TP-baseline"] / (v["TP-baseline"] + v["FN"])
@@ -320,14 +321,14 @@ def table_e2e(r: Results) -> Table:
 def table_coverage(r: Results) -> Table:
     rows = []
     for d, rel in (("46x", "extra/external_thresholds_HG002/external_metrics.tsv"),
-                   ("30x", "extra/blocoC/external_HG002_30x/external_metrics.tsv"),
-                   ("15x", "extra/blocoC/external_HG002_15x/external_metrics.tsv")):
+                   ("30x", "extra/depth/external_HG002_30x/external_metrics.tsv"),
+                   ("15x", "extra/depth/external_HG002_15x/external_metrics.tsv")):
         m = r.tsv(rel)
         m = m[(m["VARTYPE"] == "ALL") & (m["TARGET_SENSITIVITY"] == 0.99) & (m["THRESHOLD"] == "quantile")
               & (((m["MODEL"] == "LGB") & m["FEATURE_SET"].isin(["agnostic", "native"]))
                  | (m["MODEL"] == "QUAL"))]
         for _, x in m.drop_duplicates(["TEST_ON", "FEATURE_SET", "MODEL"]).iterrows():
-            rows.append({"ROW": f"{d}: {_rowname(x.FEATURE_SET, x.MODEL)}", "CALLER": x.TEST_ON, "AP": x.ARTEFACT_AP})
+            rows.append({"ROW": f"{d}: {_rowname(x.FEATURE_SET, x.MODEL)}", "CALLER": x.TEST_ON, "AP": x.FALSE_CALL_AP})
     t = _by_caller(pd.DataFrame(rows), "ROW", "AP")
     return Table("coverage", t, "Robustness to sequencing depth: HG002 chr20 downsampled, models trained on "
                  "HG001 at about 46x and not retrained. Average precision for false calls.", "tab:coverage")
@@ -401,8 +402,8 @@ def fig_thresholds(r: Results, out: Path):
     t = []
     for s, rel in (("HG002", "extra/external_thresholds_HG002/external_metrics.tsv"),
                    ("HG005", "extra/external_thresholds_HG005/external_metrics.tsv"),
-                   ("HG002 30x", "extra/blocoC/external_HG002_30x/external_metrics.tsv"),
-                   ("HG002 15x", "extra/blocoC/external_HG002_15x/external_metrics.tsv")):
+                   ("HG002 30x", "extra/depth/external_HG002_30x/external_metrics.tsv"),
+                   ("HG002 15x", "extra/depth/external_HG002_15x/external_metrics.tsv")):
         m = r.tsv(rel)
         m = m[(m["VARTYPE"] == "ALL") & (m["MODEL"] == "LGB") & (m["FEATURE_SET"] == "agnostic")]
         t.append(m.assign(SETTING=s))
@@ -435,12 +436,12 @@ def fig_thresholds(r: Results, out: Path):
 
 def fig_transfer(r: Results, out: Path):
     import matplotlib.pyplot as plt
-    tr = r.tsv("extra/blocoB/transfer_unseen/transfer_metrics.tsv")
+    tr = r.tsv("extra/comparison/transfer_unseen/transfer_metrics.tsv")
     tr = tr[(tr["VARTYPE"] == "ALL") & (tr["TARGET_SENSITIVITY"] == 0.99) & (tr["THRESHOLD"] == "inner_cv")]
     fss = ["agnostic", "agnostic_rank", "evidence"]
     names = {"agnostic": "raw caller scores", "agnostic_rank": "caller-score ranks", "evidence": "no caller scores"}
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.6))
-    for ax, (val, lab) in zip(axes, (("ARTEFACT_AP", "Average precision for false calls"),
+    for ax, (val, lab) in zip(axes, (("FALSE_CALL_AP", "Average precision for false calls"),
                                      ("FILTER_RECALL", "Achieved sensitivity (target 0.99)"))):
         for k, c in enumerate(["clair3", "deepvariant"]):
             col, mk = CALLER_STYLE[c]
@@ -493,7 +494,7 @@ def fig_simulation(r: Results, out: Path):
     cal = ["none", "scale", "power", "log", "noisy"]
     fss = ["oracle", "rank", "raw", "evidence"]
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.6))
-    for ax, (val, lab) in zip(axes, (("ARTEFACT_AP", "Average precision for false calls"),
+    for ax, (val, lab) in zip(axes, (("FALSE_CALL_AP", "Average precision for false calls"),
                                      ("FP_REMOVED", "False calls removed (target 0.99)"))):
         for k, f in enumerate(fss):
             g = s[s["FEATURE_SET"] == f].set_index("CALIBRATION").reindex(cal)
@@ -515,7 +516,7 @@ def fig_simulation(r: Results, out: Path):
 def fig_learning(r: Results, out: Path):
     import matplotlib.pyplot as plt
     lc = r.tsv("extra/learning_chr20/learning_curve.tsv")
-    g = lc.groupby(["CALLER", "FEATURE_SET", "FRACTION"]).agg(AP=("ARTEFACT_AP", "mean"),
+    g = lc.groupby(["CALLER", "FEATURE_SET", "FRACTION"]).agg(AP=("FALSE_CALL_AP", "mean"),
                                                              NF=("N_FALSE_TRAIN_MEAN", "mean")).reset_index()
     fig, ax = plt.subplots(figsize=(4.2, 2.8))
     for c in CALLERS:

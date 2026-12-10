@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# blocoB_setup2.sh — GATK Python environment (NVScoreVariants) and the
+# setup_gatk_python_deepvariant.sh — GATK Python environment (NVScoreVariants) and the
 # DeepVariant WGS model, each tested on 1 Mb of HG001 chr20.
 #
 # NVScoreVariants (replacement of CNNScoreVariants since GATK 4.6.1.0) runs a
@@ -18,14 +18,14 @@ REF=${REF:-$DATA/ref/GRCh38.fa}
 THREADS=${THREADS:-8}
 GATK_VERSION=${GATK_VERSION:-4.6.2.0}
 DV_VERSION=${DV_VERSION:-1.10.0}
-T=results/blocoB_setup
+T=results/tool_tests
 TOOLS=$DATA/tools
 mkdir -p "$T" "$TOOLS"
 export HTS_CA_BUNDLE=${HTS_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
 
 NOTEBOOK=${NOTEBOOK:-results/NOTEBOOK.md}
 source workflow/notebook.sh
-nb_section "Bloco B — preparação 2 (ambiente Python do GATK, modelo DeepVariant)"
+nb_section "Comparison tools: GATK Python environment and DeepVariant model"
 
 # --- 1. GATK Python environment ---------------------------------------------
 if ! conda env list | grep -q '^gatk '; then
@@ -85,4 +85,4 @@ run conda run --no-capture-output -n deepvariant dv_postprocess_variants.py --re
   --infile "$DV/calls.tfrecord.gz" --outfile "$DV/HG001.test.vcf.gz"
 nb_kv "deepvariant test calls" "$(bcftools view -H "$DV/HG001.test.vcf.gz" 2>/dev/null | wc -l)"
 
-nb_note "Bloco B preparação 2 terminada"
+nb_note "GATK Python environment and DeepVariant model: finished"

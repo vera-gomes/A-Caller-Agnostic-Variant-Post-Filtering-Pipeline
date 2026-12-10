@@ -54,7 +54,7 @@ import pandas as pd
 from scipy.special import expit
 from scipy.stats import rankdata
 
-from .evaluation import artefact_ap, threshold_at_sensitivity
+from .evaluation import false_call_ap, threshold_at_sensitivity
 
 log = logging.getLogger(__name__)
 
@@ -200,7 +200,7 @@ def _metrics(sc: Scenario, seed: int, fs: str, model: str, y: np.ndarray, s: np.
         "CALIBRATION": sc.calibration, "FALSE_FRACTION_TARGET": sc.false_fraction_target,
         "AVAILABILITY": sc.availability, "GAMMA": sc.gamma, "N": sc.n, "SEED": seed,
         "FEATURE_SET": fs, "MODEL": model,
-        "ARTEFACT_AP": artefact_ap(y, s),
+        "FALSE_CALL_AP": false_call_ap(y, s),
         "FILTER_RECALL": float((keep & (y == 1)).sum() / max(n_true, 1)),
         "FP_REMOVED": float((~keep & (y == 0)).sum() / max(n_false, 1)),
         "PRECISION": float((keep & (y == 1)).sum() / max(keep.sum(), 1)),
@@ -249,7 +249,7 @@ def run_study(cfg: Dict, n_jobs: int = 1) -> pd.DataFrame:
 def summarise(results: pd.DataFrame) -> pd.DataFrame:
     """Monte Carlo mean and standard error per scenario, feature set and model."""
     keys = ["CALIBRATION", "FALSE_FRACTION_TARGET", "AVAILABILITY", "FEATURE_SET", "MODEL"]
-    metrics = ["ARTEFACT_AP", "FILTER_RECALL", "FP_REMOVED", "PRECISION"]
+    metrics = ["FALSE_CALL_AP", "FILTER_RECALL", "FP_REMOVED", "PRECISION"]
     g = results.groupby(keys, observed=True)[metrics]
     mean, se = g.mean(), g.std() / np.sqrt(g.count())
     out = mean.add_suffix("_MEAN").join(se.add_suffix("_SE")).reset_index()

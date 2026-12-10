@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_blocoC.sh — robustness to sequencing depth
+# run_depth.sh — robustness to sequencing depth
 #
 # The HG002 chr20 BAM (~45x) is downsampled to ~30x and ~15x with samtools.
 # The four study callers are run on each depth, calls are labelled against
@@ -25,12 +25,12 @@ DEPTHS=${DEPTHS:-"30x:0.667 15x:0.333"}
 CALLERS_C=${CALLERS_C:-"gatk freebayes bcftools octopus"}
 SRC=HG002
 SRC_BAM=results/$SRC/chr20/bam/$SRC.chr20.bam
-X=results/extra/blocoC
+X=results/extra/depth
 mkdir -p "$X"
 
 export NOTEBOOK=${NOTEBOOK:-results/NOTEBOOK.md}
 source workflow/notebook.sh
-nb_section "Bloco C — robustez à cobertura (HG002 chr20 subamostrado)"
+nb_section "Depth: HG002 chr20 downsampled"
 
 # samples table with one row per depth (same truth set as HG002)
 S=config/samples_depth.tsv
@@ -62,4 +62,4 @@ for d in $DEPTHS; do
     --feature-sets native agnostic_vcf agnostic agnostic_rank evidence --thresholds inner_cv quantile conformal \
     --config config/default.yaml --out $X/external_$name
 done
-nb_note "Bloco C terminado"
+nb_note "depth analysis finished"

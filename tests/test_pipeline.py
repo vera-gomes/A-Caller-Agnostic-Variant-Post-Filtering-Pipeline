@@ -170,7 +170,7 @@ def test_transfer_metrics_from_file(data, tmp_path):
     m = pd.read_csv(tmp_path / "m.tsv", sep="\t")
     direct = summarize_transfer(pred)
     assert len(m) == len(direct)
-    assert np.allclose(m["ARTEFACT_AP"].to_numpy(), direct["ARTEFACT_AP"].to_numpy(), atol=1e-6)
+    assert np.allclose(m["FALSE_CALL_AP"].to_numpy(), direct["FALSE_CALL_AP"].to_numpy(), atol=1e-6)
 
 
 def test_transfer_feature_space_is_per_pair(data):
@@ -356,7 +356,7 @@ def test_learning_curve_and_importance(data, tmp_path):
           "--feature-sets", "harmonized", "--fractions", "0.2", "1", "--repeats", "2",
           "--out", str(tmp_path / "lc")])
     lc = pd.read_csv(tmp_path / "lc" / "learning_curve.tsv", sep="\t")
-    assert len(lc) == 3 and lc["ARTEFACT_AP"].between(0, 1).all()
+    assert len(lc) == 3 and lc["FALSE_CALL_AP"].between(0, 1).all()
     assert lc.query("FRACTION == 1")["N_TRAIN_MEAN"].iloc[0] > lc.query("FRACTION == 0.2")["N_TRAIN_MEAN"].max()
     main(["importance", "--tables", str(path), "--config", str(cfg_path), "--model", "LGB",
           "--feature-sets", "agnostic_vcf_rank", "--repeats", "2", "--out", str(tmp_path / "im")])

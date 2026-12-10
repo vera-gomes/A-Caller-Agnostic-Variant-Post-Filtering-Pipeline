@@ -466,7 +466,26 @@ def _safe_auc(y, s, fn):
     return float(fn(y, s))
 
 
-def artefact_ap(y, s) -> float:
+# Column and metric names used by earlier versions of the package, mapped to
+# the current ones when result files are read (so archived results still load).
+LEGACY_NAMES = {"ARTEFACT_AP": "FALSE_CALL_AP"}
+
+
+def normalize_legacy(df: pd.DataFrame) -> pd.DataFrame:
+    """Rename legacy columns, and legacy values of a METRIC column."""
+    def rename(c: str) -> str:  # also suffixed forms, e.g. <name>_MEAN, <name>_SE
+        for old, new in LEGACY_NAMES.items():
+            if c == old or c.startswith(old + "_"):
+                return new + c[len(old):]
+        return c
+
+    df = df.rename(columns=rename)
+    if "METRIC" in df.columns:
+        df["METRIC"] = df["METRIC"].replace(LEGACY_NAMES)
+    return df
+
+
+def false_call_ap(y, s) -> float:
     """Average precision for detecting false calls (label 0, low score).
 
     With few false calls among many true ones, the usual PR-AUC (true calls
@@ -536,7 +555,7 @@ def summarize(
                          "N_TRUE": int(y.sum()), "N_FALSE": int((y == 0).sum()),
                          "ROC_AUC": _safe_auc(y, s, roc_auc_score),
                          "PR_AUC": _safe_auc(y, s, average_precision_score),
-                         "ARTEFACT_AP": artefact_ap(y, s),
+                         "FALSE_CALL_AP": false_call_ap(y, s),
                          "FALSE_FRACTION": float((y == 0).mean()) if len(y) else float("nan")})
             for kc in keep_cols:
                 row = dict(base)
@@ -707,7 +726,7 @@ def summarize_transfer(pred: pd.DataFrame) -> pd.DataFrame:
                     "N_FEATURES": int(g["N_FEATURES"].iloc[0]) if "N_FEATURES" in g else None,
                     "ROC_AUC": _safe_auc(yy, ss, roc_auc_score),
                     "PR_AUC": _safe_auc(yy, ss, average_precision_score),
-                    "ARTEFACT_AP": artefact_ap(yy, ss),
+                    "FALSE_CALL_AP": false_call_ap(yy, ss),
                     "FALSE_FRACTION": float((yy == 0).mean()) if len(yy) else float("nan")}
             for kc in keep_cols:
                 rows.append({**base, "TARGET_SENSITIVITY": float(kc.split("_", 1)[1]),

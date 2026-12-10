@@ -2,7 +2,7 @@
 # =============================================================================
 # notebook.sh — automatic lab notebook for the Methods section.
 #
-# Sourced by run_sample.sh and run_analysis.sh. Everything is appended to a
+# Sourced by the workflow scripts. Everything is appended to a
 # single Markdown file (default results/NOTEBOOK.md) that can be opened in any
 # editor, kept under version control and copied into the manuscript:
 #

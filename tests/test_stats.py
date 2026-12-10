@@ -63,15 +63,15 @@ def test_region_specs():
     assert list(in_regions(t, ["20:-32000000"])) == [True, True, False, False]
 
 
-def test_artefact_ap_chance_and_perfect():
-    from capf.evaluation import artefact_ap
+def test_false_call_ap_chance_and_perfect():
+    from capf.evaluation import false_call_ap
 
     y = np.array([1] * 98 + [0] * 2)
     perfect = np.r_[np.ones(98), np.zeros(2)]
-    assert artefact_ap(y, perfect) == pytest.approx(1.0)
+    assert false_call_ap(y, perfect) == pytest.approx(1.0)
     rng = np.random.default_rng(0)
     y = (rng.random(20000) > 0.02).astype(int)
-    chance = artefact_ap(y, rng.random(20000))
+    chance = false_call_ap(y, rng.random(20000))
     assert chance == pytest.approx((y == 0).mean(), abs=0.01)
 
 
@@ -98,4 +98,15 @@ def test_simulation_replicate_runs():
                          build_models({"enabled": ["LR"]}), sensitivity=0.95)
     sets = {r["FEATURE_SET"] for r in rows}
     assert sets == {"raw", "evidence", "rank", "oracle"}
-    assert all(0 <= r["ARTEFACT_AP"] <= 1 for r in rows)
+    assert all(0 <= r["FALSE_CALL_AP"] <= 1 for r in rows)
+
+
+def test_legacy_metric_name_is_read():
+    """Result files written by earlier versions (ARTEFACT_AP) still load."""
+    import pandas as pd
+
+    from capf.evaluation import normalize_legacy
+
+    old = pd.DataFrame({"ARTEFACT_AP": [0.9], "ARTEFACT_AP_SE": [0.01], "METRIC": ["ARTEFACT_AP"]})
+    new = normalize_legacy(old)
+    assert {"FALSE_CALL_AP", "FALSE_CALL_AP_SE"} <= set(new.columns) and new["METRIC"].iloc[0] == "FALSE_CALL_AP"

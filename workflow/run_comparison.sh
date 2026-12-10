@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_blocoB.sh — comparison with existing filters and deep-learning callers
+# run_comparison.sh — comparison with existing filters and deep-learning callers
 #
 # Stages (STAGES="vqsr nvwgs nv dlcall analysis" by default; each can be rerun):
 #   vqsr      GATK VQSR on the genome-wide GATK call set (HG001); VQSLOD is
@@ -32,8 +32,8 @@ export THREADS=${THREADS:-8}
 STAGES=${STAGES:-"vqsr nvwgs nv dlcall analysis"}
 DL_SAMPLES=${DL_SAMPLES:-"HG001 HG002"}
 GATK_PY=${GATK_PY:-$(conda run -n gatk bash -c 'echo $CONDA_PREFIX' 2>/dev/null)/bin}
-B=results/blocoB
-X=results/extra/blocoB
+B=results/comparison
+X=results/extra/comparison
 mkdir -p "$B" "$X"
 export HTS_CA_BUNDLE=${HTS_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
 
@@ -43,8 +43,8 @@ has() { [[ " $STAGES " == *" $1 "* ]]; }
 
 # --- vqsr ---------------------------------------------------------------------
 if has vqsr; then
-  nb_section "Bloco B — VQSR no genoma completo (GATK, HG001)"
-  nb_note "Recursos de treino do VQSR: HapMap 3.3, Omni 2.5, 1000G fase 1 (SNPs); Mills e Axiom Exome Plus (indels). Não usam os labels GIAB. HapMap e Omni incluem genótipos de NA12878, como no uso habitual do VQSR."
+  nb_section "Comparison: VQSR on the genome-wide GATK calls (HG001)"
+  nb_note "VQSR training resources: HapMap 3.3, Omni 2.5, 1000G phase 1 (SNPs); Mills and Axiom Exome Plus (indels). They do not use the GIAB labels; HapMap and Omni include NA12878 genotypes, as in routine use of VQSR."
   V=$B/vqsr; mkdir -p "$V"
   AUTOS=$(printf 'chr%s,' $(seq 1 22)); AUTOS=${AUTOS%,}
   # The genome-wide call set was produced on a GRCh38 build with alt/decoy
@@ -82,7 +82,7 @@ fi
 
 # --- nvwgs --------------------------------------------------------------------
 if has nvwgs; then
-  nb_section "Bloco B — NVScoreVariants 1D no genoma completo (GATK, HG001)"
+  nb_section "Comparison: NVScoreVariants 1D on the genome-wide GATK calls (HG001)"
   V=$B/vqsr; N=$B/nv/WGS; mkdir -p "$N"
   [[ -s $V/input.vcf.gz.tbi ]] || { echo "run the vqsr stage first (input.vcf.gz)" >&2; exit 1; }
   if [[ ! -s $N/1d.vcf.gz ]]; then
@@ -94,7 +94,7 @@ fi
 
 # --- nv -----------------------------------------------------------------------
 if has nv; then
-  nb_section "Bloco B — NVScoreVariants (CNN 1D e 2D), chr20 GATK"
+  nb_section "Comparison: NVScoreVariants (CNN 1D and 2D), chr20 GATK calls"
   for s in HG001 HG002 HG005; do
     D=results/$s/chr20; N=$B/nv/$s; mkdir -p "$N"
     for k in 1d 2d; do
@@ -109,7 +109,7 @@ fi
 
 # --- dlcall -------------------------------------------------------------------
 if has dlcall; then
-  nb_section "Bloco B — Clair3 e DeepVariant (chr20)"
+  nb_section "Comparison: Clair3 and DeepVariant calls (chr20)"
   for s in $DL_SAMPLES; do
     CALLERS="deepvariant clair3" REGION=chr20 run workflow/run_sample.sh config/samples.tsv "$s"
   done
@@ -117,7 +117,7 @@ fi
 
 # --- analysis -----------------------------------------------------------------
 if has analysis; then
-  nb_section "Bloco B — análise"
+  nb_section "Comparison: analysis"
   T=results/HG001/chr20/tables
   # 1. genome-wide GATK: model vs VQSR (VQSLOD baseline), conformal thresholds
   run capf evaluate --tables 'results/WGS/tables/gatk.chr*.tsv.gz' --feature-sets native agnostic_vcf_rank \
@@ -149,5 +149,5 @@ if has analysis; then
         --config config/default.yaml --out $X/external_${c}_HG002
     done
   fi
-  nb_note "Bloco B terminado"
+  nb_note "comparison finished"
 fi

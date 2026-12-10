@@ -23,7 +23,7 @@ cd "$SRC"
   -o -name "shift_diagnostics.tsv" -o -name "fp_ca_counts.tsv" -o -name "simulation_summary.tsv" \
   -o -name "availability.tsv" -o -name "summary.txt" -o -name "*.tranches" -o -name "run_info.json" \
   -o -name "samples_depth.tsv" \) \
-  2>/dev/null || true; } | { grep -v -E "_old/|_semstrat/|/figures/|blocoB_setup/" || true; } | sort > "$LIST"
+  2>/dev/null || true; } | { grep -v -E "_old/|_semstrat/|/figures/|tool_tests/" || true; } | sort > "$LIST"
 [[ -s "$LIST" ]] || { echo "no result files found under $SRC" >&2; exit 1; }
 while read -r f; do mkdir -p "$DST/$(dirname "$f")"; cp "$f" "$DST/$f"; done < "$LIST"
 cp NOTEBOOK.md "$DST/" 2>/dev/null || true

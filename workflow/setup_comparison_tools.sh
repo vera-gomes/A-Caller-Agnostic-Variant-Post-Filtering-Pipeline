@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# blocoB_setup.sh — prepare the comparison with existing filters and callers
+# setup_comparison_tools.sh — prepare the comparison with existing filters and callers
 #
 #   1. VQSR resources (Broad hg38 bundle, HTTPS) for GATK VariantRecalibrator
 #   2. GATK CNN filter: short test of NVScoreVariants (1D and 2D)
@@ -24,13 +24,13 @@ RES=${RES:-$DATA/vqsr}
 THREADS=${THREADS:-8}
 TEST_REGION=${TEST_REGION:-chr20:10000001-11000000}
 D1=results/HG001/chr20
-T=results/blocoB_setup
+T=results/tool_tests
 mkdir -p "$RES" "$T"
 export HTS_CA_BUNDLE=${HTS_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
 
 NOTEBOOK=${NOTEBOOK:-results/NOTEBOOK.md}
 source workflow/notebook.sh
-nb_section "Bloco B — preparação (viabilidade das ferramentas)"
+nb_section "Comparison tools: feasibility tests"
 
 # --- 1. VQSR resources -------------------------------------------------------
 BUNDLE=https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0
@@ -87,4 +87,4 @@ if ! conda env list | grep -q '^deepvariant '; then
 fi
 nb_kv "deepvariant scripts" "$(conda run -n deepvariant bash -c 'ls $CONDA_PREFIX/bin | grep -iE "deepvariant|dv_" | xargs' 2>&1 | tail -1)"
 
-nb_note "Bloco B preparação terminada"
+nb_note "comparison tools: tests finished"

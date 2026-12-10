@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (in development)
+## 2.0.0 (unreleased)
 
 A methodological reformulation of version 1, in response to the editorial
 decision and the two reviews at BMC Bioinformatics. Version 1 is kept
@@ -47,8 +47,59 @@ unchanged in `legacy/`.
 * Installable package with a command-line interface, configuration file,
   conda environment, sample sheet and two workflow scripts that reproduce
   every analysis from public data.
-* 30 automated tests, including caller invariance of the harmonised
+* 54 automated tests, including caller invariance of the harmonised
   features, absence of chromosome overlap between training and test folds,
   one out-of-fold prediction per variant, and chance-level performance with
   permuted labels (a leakage check).
 * Every figure is written with the table of plotted values.
+
+### Analyses added during the reformulation
+
+| Addition | Why | Code |
+|---|---|---|
+| Caller scores separated from read evidence; within-caller percentile ranks; proposition (rank invariance) and simulation study | Make transfer across callers theoretically grounded and test its limits | `harmonize.CALLER_SCORES`, `table.add_rank_features`, `simulation.py` |
+| Average precision for false calls as primary metric | PR-AUC with true calls as positives is close to 1 at 1-4% false calls | `evaluation.false_call_ap` |
+| Pre-specified contrasts, Holm over the family; p-values from the bootstrap SE | Holm over all pairs floored p-values | `cli.prespecified_contrasts`, `capf contrasts` |
+| Split-conformal thresholds | Inner-CV thresholds under-covered the target on chr20 (sensitivity 0.67-0.78 at target 0.90) | `evaluation.threshold_at_sensitivity(conformal=True)`, `calibration_split` |
+| Label-free quantile-matching thresholds and shift diagnostics | Transferred thresholds failed on HG005 and at lower depth | `evaluation.decide_quantile`, `cli.shift_diagnostics` |
+| Leave-one-individual-out validation | Training on one individual only | `capf external` with several training tables |
+| Depth (HG002 at 30x and 15x) | Robustness to sequencing depth | `workflow/run_depth.sh` |
+| Comparison with VQSR (VQSLOD and PASS) and the GATK CNN (NVScoreVariants 1D/2D) | Existing filters, as in version 1 | `capf annotate-score`, `workflow/run_comparison.sh` |
+| Clair3 and DeepVariant: filtering within caller and transfer to callers never seen in training | Strongest test of the caller-agnostic claim | `capf transfer --sources gatk+freebayes+bcftools+octopus` |
+| Genotype-only errors (FP_CA) as false, true or excluded, with retraining | 33-65% of false indel calls are genotype-only errors | `--fp-ca`, `capf reassess` |
+| Genome-wide test restricted to chr21-22 | chr20 was used during development | `capf reassess --regions` |
+| Learning curves and permutation importance by feature family | How much labelled data is needed; which evidence drives the filter | `extras.py` |
+| Reproduction package: summary results, `capf paper` (tables, figures, `numbers.tex`), `collect_results.sh`, `pack_tables.sh` | Every number in the manuscript generated from result files | `paper.py`, `reproduce/` |
+
+### Fixes during the reformulation
+
+* Cross-caller transfer used the features common to all four callers for
+  every pair; the shared feature set is now decided per (training callers,
+  target) pair (`N_FEATURES` records it).
+* External validation silently dropped training features missing from the
+  test tables (HG002/HG005 had been built without stratification columns);
+  it now stops with an error, except for native annotations that one sample
+  lacks (logged).
+* The lab-notebook `run` function left `set -e` active and closed
+  interactive sessions on the first failing command.
+* Large transfer summaries ran out of memory; `capf transfer-metrics` reads
+  only the needed columns.
+
+### Renamed
+
+* The metric column `ARTEFACT_AP` is now `FALSE_CALL_AP` (function
+  `false_call_ap`); result files written with the old name are still read
+  (`evaluation.normalize_legacy`).
+* Workflow scripts: `blocoB_setup.sh` -> `setup_comparison_tools.sh`,
+  `blocoB_setup2.sh` -> `setup_gatk_python_deepvariant.sh`,
+  `run_blocoB.sh` -> `run_comparison.sh`, `run_blocoC.sh` -> `run_depth.sh`;
+  output folders `results/blocoB` -> `results/comparison`,
+  `results/extra/blocoB` -> `results/extra/comparison`,
+  `results/extra/blocoC` -> `results/extra/depth`,
+  `results/blocoB_setup` -> `results/tool_tests`.
+* `workflow/run_analysis.sh` was removed; `run_all.sh` and the scripts above
+  cover every analysis.
+* The repository was previously published as
+  `A-Caller-Agnostic-Variant-Post-Filtering-Pipeline`, the title of the
+  version 1 manuscript.
+

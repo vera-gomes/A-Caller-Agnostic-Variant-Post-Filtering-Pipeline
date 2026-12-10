@@ -22,7 +22,7 @@ IND=(HG001 HG002 HG005)
 X=results/extra/loio
 mkdir -p "$X"
 
-nb_section "Validação leave-one-individual-out (chr20; HG001, HG002, HG005)"
+nb_section "Leave-one-individual-out validation (chr20; HG001, HG002, HG005)"
 for h in "${IND[@]}"; do
   trains=(); tests=()
   for c in $CALLERS_L; do
@@ -37,12 +37,12 @@ for h in "${IND[@]}"; do
     --config config/default.yaml --out $X/heldout_$h
 done
 
-nb_section "VQSR PASS como regra fixa (genoma completo, GATK)"
-run capf annotate-score --vcf results/blocoB/vqsr/vqsr.norm.vcf.gz --filter-pass --name VQSR_PASS \
+nb_section "VQSR PASS as a fixed rule (genome-wide GATK calls)"
+run capf annotate-score --vcf results/comparison/vqsr/vqsr.norm.vcf.gz --filter-pass --name VQSR_PASS \
   --tables results/WGS/tables/gatk.chr*.tsv.gz
 for fp in negative exclude; do
   run capf evaluate --tables 'results/WGS/tables/gatk.chr*.tsv.gz' --feature-sets native agnostic_vcf_rank \
     --models LGB --threshold-source conformal --fp-ca $fp --config config/wgs.yaml \
-    --out results/extra/blocoB/wgs_gatk_vqsr_pass_fpca_$fp
+    --out results/extra/comparison/wgs_gatk_vqsr_pass_fpca_$fp
 done
-nb_note "LOIO e VQSR PASS terminados"
+nb_note "leave-one-individual-out and VQSR PASS finished"

@@ -15,7 +15,7 @@ import pandas as pd
 
 from .bamfeatures import BAM_FEATURES
 from .context import CONTEXT_FEATURES
-from .evaluation import artefact_ap, make_splits
+from .evaluation import false_call_ap, make_splits
 from .harmonize import CALLER_SCORES
 from .models import feature_columns, fit_model, score
 
@@ -90,10 +90,10 @@ def learning_curve(
                                  "FRACTION": frac, "REPEAT": rep,
                                  "N_TRAIN_MEAN": float(np.mean(n_train)),
                                  "N_FALSE_TRAIN_MEAN": float(np.mean(n_false)),
-                                 "ARTEFACT_AP": artefact_ap(y[held], scores[held]),
+                                 "FALSE_CALL_AP": false_call_ap(y[held], scores[held]),
                                  "FALSE_FRACTION": float((y[held] == 0).mean())})
                     log.info("%s %s %s frac=%g rep=%d AP=%.3f", caller, fs, name, frac, rep,
-                             rows[-1]["ARTEFACT_AP"])
+                             rows[-1]["FALSE_CALL_AP"])
     return pd.DataFrame(rows)
 
 
@@ -131,14 +131,14 @@ def permutation_importance(
         fitted = fit_model(model, table.iloc[tr][cols], y_all[tr])
         X_te = table.iloc[te][cols].reset_index(drop=True)
         y_te = y_all[te]
-        base = artefact_ap(y_te, score(fitted, X_te))
+        base = false_call_ap(y_te, score(fitted, X_te))
         base_aps.append(base)
         for kind, name, members in units:
             for _ in range(repeats):
                 Xp = X_te.copy()
                 perm = rng.permutation(len(Xp))
                 Xp[members] = Xp[members].to_numpy()[perm]
-                drops.setdefault((kind, name), []).append(base - artefact_ap(y_te, score(fitted, Xp)))
+                drops.setdefault((kind, name), []).append(base - false_call_ap(y_te, score(fitted, Xp)))
         log.info("%s %s %s: base AP %.3f", caller, feature_set, fold, base)
     rows = []
     for (kind, name), d in drops.items():

@@ -2,237 +2,173 @@
 
 Code accompanying:
 
-> Pinto V, Sousa L, Silva C. *A Caller-Agnostic Variant Post-Filtering Pipeline* (in preparation).
+> Pinto V, Sousa L, Silva C. *Transferring germline variant post-filters
+> across variant callers: rank invariance, read-level evidence and inference
+> for spatially dependent calls* (submitted).
+
+**Previous name.** Version 1 of this repository accompanied an earlier
+manuscript, *A Caller-Agnostic Variant Post-Filtering Pipeline* (submitted to
+BMC Bioinformatics, not accepted), and the repository was published as
+`A-Caller-Agnostic-Variant-Post-Filtering-Pipeline`. Version 2 is a
+methodological reformulation; the version 1 code is kept unchanged in
+[`legacy/`](legacy/) and in the `v1.0-bmc` tag, and
+[CHANGELOG.md](CHANGELOG.md) lists every change and the review comment it
+answers.
 
 `capf` learns a post-filter that separates true germline SNVs and indels from
-false calls in the output of **any** short-read variant caller. Version 2 is a
-methodological reformulation of version 1; see [CHANGELOG.md](CHANGELOG.md)
-for what changed and why.
+false calls in the output of a short-read variant caller, and is designed so
+that a filter trained on some callers can be applied to another caller, and
+to another individual or sequencing depth, without labels from the new data.
 
-## What makes it caller-agnostic
+## The method in brief
 
-Callers report the same read evidence under different names and statistics.
-GATK reports strand bias as `FS`/`SOR`, FreeBayes as four strand counts
-(`SRF`, `SRR`, `SAF`, `SAR`), BCFtools as `DP4`. A model built on a fixed list
-of GATK tags therefore sees the full evidence for GATK and almost nothing for
-the other callers. `capf` instead uses three layers of features, each
-computed **with the same definition for every caller**:
+**One feature space for every caller.** Each call is described by
 
 | Layer | Source | Examples | Module |
 |---|---|---|---|
-| Harmonised | the caller's VCF, through a chain of known encodings | VAF, QD, GQ, FS and SOR recomputed from strand counts, MQ, mapping/position/base-quality bias as Phred-scaled p-values | `harmonize.py` |
-| Read-level (optional) | the BAM/CRAM, re-examined at every candidate site | VAF, alt/ref MQ, MQ0 fraction, alt base quality, strand bias, read-position bias, soft-clipping, NM | `bamfeatures.py` |
-| Context | reference sequence and region annotations | homopolymer length, tandem-repeat period and tract, GC, local call density, GIAB stratifications | `context.py` |
+| Harmonised VCF evidence | the caller's VCF, through a chain of known encodings | VAF, depth, FS and SOR recomputed from strand counts, MQ, position/mapping/base-quality bias as Phred-scaled p-values, genotype | `harmonize.py` |
+| Read-level evidence | the BAM/CRAM, re-examined at the called site | VAF, alt/ref MQ, MQ0 fraction, alt base quality, strand and position bias, soft-clipping, NM, reads supporting another allele | `bamfeatures.py` |
+| Context | reference sequence and region annotations | homopolymer, tandem repeat, GC, local call density, GIAB v3.6 stratifications | `context.py` |
+| Caller scores | the caller's QUAL, QD, GQ | used raw, as **within-caller percentile ranks**, or not at all | `table.add_rank_features` |
 
+GATK reports strand bias as `FS`/`SOR`, FreeBayes as four strand counts,
+bcftools as `DP4`; `harmonize.py` turns each into the same statistic, and
 `capf audit-tags` reports, per caller, which fraction of calls has each
-canonical feature and which source tag supplied it, so the degree of
-caller-agnosticism is measured, not assumed.
+feature and from which tag it came.
 
-The caller's own annotation space (`native` feature set) is kept for
-comparison. The central test of the claim is **cross-caller transfer**: a
-filter trained on one caller (or on all but one) is applied unchanged to
-another caller's calls.
+**Rank invariance.** If a caller's score is a strictly increasing function of
+a latent support, its within-caller rank does not depend on that function, so
+a filter that uses ranks is unaffected by how each caller calibrates its
+scores; when the composition of true and false calls differs between callers
+the error is bounded (proposition and proof in the manuscript; test
+`test_rank_invariance_proposition`; simulation study in `simulation.py`).
+
+**Operating points.** Thresholds for a target sensitivity are learned on
+training data only, separately for SNPs and indels, by one of three rules:
+
+| rule | when | how |
+|---|---|---|
+| `inner_cv` | reference | scores of inner cross-validation on the training data |
+| `conformal` | same sample | split conformal: fit on 80% of the training genomic groups, threshold from the other 20% scored by the same model, finite-sample correction |
+| `quantile` | new individual, depth or caller | label-free: remove from the new data the same fraction of calls that the training threshold removed |
 
 ## Evaluation design
 
-* **Labels** come from RTG `vcfeval` (haplotype-aware, genotype-level match;
-  allele-level with `--squash-ploidy` as a sensitivity analysis) against the
-  GIAB v4.2.1 benchmark VCF, restricted to the benchmark BED. Calls outside
-  the benchmark regions are excluded.
-* **Splits** are by chromosome or by contiguous 5 Mb genomic blocks, never by
-  random variant, because neighbouring calls share reads and context.
-* **Thresholds** for fixed-sensitivity operating points (tranches) are learned
-  on the training partition only, from inner cross-validated scores, and
-  applied unchanged to the test partition; the achieved sensitivity is
-  reported next to the target.
-* **Every per-variant output** (scores, TP/FP/FN/TN status, uniquely correct
-  calls, review queue) is computed on out-of-fold predictions.
-* **Recall** is reported as filter recall (true calls kept / true calls
-  emitted) and end-to-end recall (true calls kept / benchmark variants in the
-  region, counting the variants the caller never emitted).
-* **Baselines** on the same records: the caller's own `FILTER`, ranking by
-  `QUAL` alone, and the GATK-recommended hard filter applied to the
-  harmonised features. Learned callers and filters that produce their own
-  filtered VCF (e.g. DeepVariant, Clair3, GATK CNN) are not run by the
-  workflow; their output can be benchmarked with the same `vcfeval` command
-  and compared at matched sensitivity.
-* **Uncertainty**: paired, genomic-block bootstrap (1 Mb blocks) for every
-  metric and every pairwise difference; paired DeLong test for ROC AUC;
-  exact McNemar test for decisions at a fixed operating point; Holm
-  correction across comparisons.
-* **Results are stratified** by variant type (SNP, indel) and by every
-  supplied stratification region.
-* **External validation**: train on one individual (HG001), test on others
-  (HG002, HG005) sequenced and aligned with the same protocol.
+* **Labels**: RTG `vcfeval` against GIAB v4.2.1 GRCh38, genotype-level match,
+  benchmark regions only. Genotype-only errors (`FP_CA`, right allele, wrong
+  genotype) are false calls; `--fp-ca positive|exclude` gives the
+  alternative conventions (sensitivity analysis, with retraining).
+* **Splits** by chromosome or by 5 Mb genomic blocks, never by random variant.
+* **Primary metric**: average precision for false calls (`FALSE_CALL_AP`;
+  chance level = fraction of false calls), plus the fraction of false calls
+  removed and the sensitivity achieved at a fixed target.
+* **Uncertainty**: paired genomic-block bootstrap (1 Mb), pre-specified
+  contrasts with Holm correction; DeLong and McNemar tests.
+* **Baselines**: QUAL, the GATK hard filter, the caller's FILTER and, for
+  GATK, VQSR (VQSLOD and PASS) and the GATK CNN (`NVScoreVariants`, 1D and
+  2D), all on the same calls and with the same threshold rules.
+* **Generalisation**: transfer between the four study callers (bcftools,
+  FreeBayes, GATK, Octopus) and to two callers never seen in training
+  (Clair3, DeepVariant); leave-one-individual-out validation on HG001, HG002
+  and HG005; HG002 downsampled to 30x and 15x; genome-wide analysis
+  (training chr1-19, test chr20-22, and chr21-22 only).
 
-Models: class-conditional Gaussian mixtures (GM) and Bayesian Gaussian
-mixtures (BGM) scored by the VQSR-style log-density ratio, logistic
-regression (LR), random forest (RF), LightGBM (LGB) and LightGBM tuned by
-randomised search with grouped inner cross-validation (LGB_tuned). All
-preprocessing (median imputation with missing-value indicators, scaling) is
-inside each model's pipeline and therefore learned on training data only.
-All settings are in [`config/default.yaml`](config/default.yaml).
+All settings are in [`config/default.yaml`](config/default.yaml) (chr20),
+[`config/wgs.yaml`](config/wgs.yaml) (genome-wide) and
+[`config/simulation.yaml`](config/simulation.yaml).
+[`docs/methods_traceability.md`](docs/methods_traceability.md) maps every
+statement of the Methods section to a function and a configuration value.
 
 ## Installation
 
 ```bash
-mamba env create -f environment.yml          # Python package + samtools, bcftools, GATK, FreeBayes, RTG
-mamba env create -f environment-octopus.yml  # Octopus, separately (its dependencies are pinned to old versions)
+mamba env create -f environment.yml          # package + samtools, bcftools, GATK, FreeBayes, RTG
+mamba env create -f environment-octopus.yml  # Octopus (pinned old dependencies, kept apart)
 conda activate capf
-pytest                                # 30 tests, about 10 s
+pytest                                       # 54 tests, about 10 s
 ```
 
 The Python package alone: `pip install -e .`
 
-## Reproducing the analyses
+## Reproducing the manuscript
 
-### 1. Data
+See [`reproduce/README.md`](reproduce/README.md). In short:
 
-Aligned GRCh38 BAMs from Genome in a Bottle (NHGRI Illumina HiSeq,
-novoalign; listed in the
-[GIAB data indexes](https://github.com/genome-in-a-bottle/giab_data_indexes)):
+| level | input | command | time |
+|---|---|---|---|
+| 1 | summary results in `reproduce/results/` (in this repository) | `capf paper` | minutes |
+| 2 | labelled feature tables (Zenodo) | `capf evaluate`, `transfer`, `external`, ... as logged in `reproduce/results/NOTEBOOK.md` | hours |
+| 3 | public GIAB data | `workflow/run_all.sh`, then the scripts below | days |
 
-| Sample | Role | BAM |
-|---|---|---|
-| HG001 (NA12878) | training, internal test | `ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/NA12878/NIST_NA12878_HG001_HiSeq_300x/NHGRI_Illumina300X_novoalign_bams/HG001.GRCh38_full_plus_hs38d1_analysis_set_minus_alts.300x.bam` |
-| HG002 | external test | `ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/AshkenazimTrio/HG002_NA24385_son/NIST_HiSeq_HG002_Homogeneity-10953946/NHGRI_Illumina300X_AJtrio_novoalign_bams/HG002.GRCh38.300x.bam` |
-| HG005 | external test | `ftp://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/ChineseTrio/HG005_NA24631_son/HG005_NA24631_son_HiSeq_300x/NHGRI_Illumina300X_Chinesetrio_novoalign_bams/HG005.GRCh38_full_plus_hs38d1_analysis_set_minus_alts.300x.bam` |
+`capf paper` writes every table (LaTeX and TSV), every figure (PDF) and
+`numbers.tex`, which defines each table cell as a macro
+`\capf{table}{row}{column}`; the manuscript reads its numbers from there.
 
-Only the analysed region is streamed, and it is downsampled to a realistic
-depth; the full BAMs are never downloaded.
+### Workflow scripts (level 3)
 
-Also needed, from `https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/`:
-the GIAB v4.2.1 GRCh38 benchmark VCF and BED for each sample, and the GIAB
-GRCh38 genome stratifications. Record the exact file names and versions used
-in `config/samples.tsv` and `config/stratifications.tsv`.
-
-Reference: the GRCh38 analysis set without alternate contigs, indexed for
-samtools and GATK, plus an RTG SDF (`rtg format -o GRCh38.sdf GRCh38.fa`).
-
-### 2. Per-sample processing
-
-```bash
-cp config/samples.example.tsv config/samples.tsv   # fill in benchmark paths
-export REF=GRCh38.fa REF_SDF=GRCh38.sdf REGION=chr20 THREADS=16 STRAT_DIR=strat/
-for s in HG001 HG002 HG005; do workflow/run_sample.sh config/samples.tsv $s; done
-```
-
-For each sample this streams and downsamples the region, runs GATK
-HaplotypeCaller, FreeBayes, BCFtools and Octopus on the same alignments
-(unfiltered), normalises the calls, labels them with `vcfeval` and writes one
-feature table per caller with `capf build-table`.
-
-### All remaining analyses in one go
-
-`workflow/run_all.sh` runs, in order and skipping whatever is already done:
-stratification annotation, the full HG001 chr20 evaluation and transfer,
-calling for HG002 and HG005, external validation (train HG001, test HG002
-and HG005), and the genome-wide analysis. Run it inside `tmux`; select stages
-with `STAGES="r2 call"`.
-
-### Simulation study
-
-`capf simulate --config config/simulation.yaml --jobs 6 --out results/simulation`
-runs the simulation study of cross-caller transfer (30 scenarios x 100
-replicates, about 20 minutes on 6 cores): a filter trained on a source caller
-is applied to a target caller that differs in score calibration, false call
-composition and reported evidence, using the raw caller score, the read
-evidence alone, or the evidence with the within-caller rank of the score.
-The data-generating model and the invariance result it tests are described in
-`src/capf/simulation.py` and `paper/sections/proposition_simulation.tex`.
-
-### Lab notebook
-
-Both workflow scripts append to `results/NOTEBOOK.md`: every command exactly
-as run, its duration and exit status, tool and package versions, the
-configuration, and the size and MD5 of every input file, plus record counts
-and the `vcfeval` summary at each step. The exact conda environment is
-exported next to it. Add manual notes from the shell with
-
-```bash
-source workflow/notebook.sh
-nb_note "Downloaded HG002 GRCh38 v4.2.1 benchmark from the GIAB release directory"
-```
-
-or edit the file directly; the "Manual records" section at the top lists what
-the scripts cannot know (download dates, file origins, hardware).
-
-### 3. Analyses and figures
-
-```bash
-TRAIN=HG001 TEST="HG002 HG005" REGION=chr20 workflow/run_analysis.sh
-```
-
-| Output | Content |
+| script | what it does |
 |---|---|
-| `availability.tsv` | canonical-feature availability and source tag per caller |
-| `eval/oof/<caller>.tsv.gz` | out-of-fold scores and decisions for every call, model and feature set |
-| `eval/metrics.tsv` | ROC-AUC, PR-AUC and, per target sensitivity, precision, filter and end-to-end recall, F1, FDR; by caller, feature set, model, variant type and stratification |
-| `eval/matched/` | precision of each model at the recall of the hard filter |
-| `eval/stats/` | bootstrap CIs, pairwise DeLong and McNemar tests with Holm correction |
-| `eval/audit/` | per-variant out-of-fold audit, uniquely correct calls, review queue |
-| `transfer/` | cross-caller transfer predictions and metrics |
-| `external_<S>/` | training sample to test sample |
-| `figures/` | every figure as PDF and PNG with the plotted values as TSV |
+| `run_sample.sh` | one individual, one region: stream and downsample the GIAB BAM, call with each caller, normalise, label with vcfeval, build feature tables (callers: gatk, freebayes, bcftools, octopus, clair3, deepvariant) |
+| `run_all.sh` | HG001 chr20 evaluation and transfer, HG002/HG005 calling and external validation, genome-wide analysis, simulation; resumable |
+| `run_wgs.sh` | genome-wide analysis from existing VCFs (no BAM) |
+| `setup_comparison_tools.sh` | downloads the VQSR resources and tests NVScoreVariants, Clair3 and DeepVariant on 1 Mb |
+| `setup_gatk_python_deepvariant.sh` | the GATK Python environment needed by NVScoreVariants and the DeepVariant model |
+| `run_comparison.sh` | VQSR and NVScoreVariants on the GATK calls; Clair3 and DeepVariant; comparison, unseen-caller transfer |
+| `run_depth.sh` | HG002 chr20 downsampled to 30x and 15x |
+| `run_loio.sh` | leave-one-individual-out validation; VQSR PASS as a fixed rule |
+| `collect_results.sh` | copies the summary results to `reproduce/results/` |
+| `pack_tables.sh` | archives the feature tables for deposit |
+| `notebook.sh` | lab notebook (`results/NOTEBOOK.md`): every command, duration, exit status, versions and input checksums |
 
-### Genome-wide analysis (VCF only)
-
-For existing whole-genome call sets (one unfiltered VCF per caller for
-NA12878/HG001, named `NA12878.wgs.<caller>.vcf.gz`), no BAM is needed:
-
-```bash
-export REF=GRCh38.fa REF_SDF=GRCh38.sdf WGS_DIR=data/wgs
-export TRUTH_VCF=HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz TRUTH_BED=HG001_GRCh38_1_22_v4.2.1_benchmark.bed
-workflow/run_wgs.sh
-```
-
-This normalises and labels each call set against the whole HG001
-benchmark, builds one table per caller and chromosome, and runs the
-evaluation and cross-caller transfer with `config/wgs.yaml`: training on
-chr1-19 (stratified subsample of 1.5 million calls), testing on every call on
-chr20-22. To fit a 15 GB machine, callers are evaluated one at a time, tables
-are stored in single precision, and the genome-wide configuration uses GM,
-LR and LightGBM; the random forest and the tuned LightGBM are evaluated at
-chr20 scale. Steps can be run separately with `STEPS="norm label"`,
-`STEPS=tables`, `STEPS=analysis`.
-
-### Running time
-
-On synthetic data, `capf evaluate` takes about 8 minutes per caller and
-feature set for 29,000 labelled calls on 4 cores, most of it in the tuned
-LightGBM. A chr20 call set at ~45x has several times more candidates, so the
-full ablation (4 callers x 4 feature sets x 6 models) is an overnight job on
-a modest server. To shorten it, restrict the models used for the ablation
-with `models.enabled` in the configuration and keep all six for the main
-`agnostic` feature set, or reduce `LGB_tuned.n_iter`.
+DeepVariant is run from the official image (`google/deepvariant:1.6.1`) with
+[udocker](https://github.com/indigo-dc/udocker), which needs neither root nor
+Docker; NVScoreVariants (the replacement of CNNScoreVariants, removed in GATK
+4.6.1.0) needs the Python environment shipped with the GATK release.
 
 ### Commands
 
 ```
-capf build-table   labelled feature table for one caller
-capf audit-tags    feature availability per caller
-capf evaluate      within-caller evaluation
-capf transfer      cross-caller transfer
-capf external      train on one sample, test on another
-capf figures       publication figures
+capf build-table       labelled feature table for one caller
+capf annotate-strat    add GIAB stratification columns to existing tables
+capf annotate-score    add an external filter's score (VQSLOD, CNN_1D, ...) or FILTER decision
+capf audit-tags        feature availability per caller
+capf evaluate          within-caller evaluation (--threshold-source, --fp-ca, --models)
+capf transfer          cross-caller transfer (--sources a+b+c for unseen callers)
+capf transfer-metrics  summarise saved transfer predictions with little memory
+capf external          train on one or more individuals, test on another (--thresholds)
+capf reassess          re-evaluate saved predictions on a region subset or FP_CA convention
+capf learning-curve    performance against the amount of labelled training data
+capf importance        permutation importance of features and feature families
+capf contrasts         recompute pre-specified contrasts from bootstrap files
+capf simulate          simulation study
+capf figures           diagnostic figures of one evaluation
+capf paper             manuscript tables, figures and numbers
 ```
 
-`capf <command> --help` lists all options. Labels from engines other than
-`vcfeval` (for example `hap.py`) can be supplied with `--labels` as a TSV
-with columns `CHROM POS REF ALT LABEL`.
+`capf <command> --help` lists all options.
 
 ## Repository layout
 
 ```
-src/capf/        package (harmonize, context, bamfeatures, table, models,
-                 evaluation, stats, audit, report, cli)
-config/          analysis configuration, sample sheet, stratifications
-workflow/        run_sample.sh (chr20: calling + labelling), run_analysis.sh,
-                 run_wgs.sh (genome-wide, VCF only), notebook.sh (lab notebook)
+src/capf/        package: harmonize, context, bamfeatures, table, models,
+                 evaluation, stats, audit, extras, simulation, report, paper, cli
+config/          analysis configurations, sample sheet template, stratifications
+workflow/        shell workflows (see above)
+reproduce/       summary results and instructions to regenerate the manuscript
 tests/           unit and end-to-end tests on synthetic data (simulate.py)
 docs/            methods-to-code traceability
-legacy/          version 1 scripts, kept unchanged for reference
+paper/           manuscript sections kept with the code (proposition, simulation)
+legacy/          version 1 scripts, unchanged
 ```
+
+## Related work by the authors
+
+The class-conditional Gaussian-mixture models (GM, BGM) and the finding that
+combining them with LightGBM does not improve on LightGBM alone come from
+Pinto et al. (2026), *Combining Generative and Discriminative Evidence for
+Variant Post-Filtering*, Frontiers in Bioinformatics,
+doi:10.3389/fbinf.2026.1963592
+([code](https://github.com/vera-gomes/Combining-Generative-and-Discriminative-Evidence-for-Variant-Post-Filtering)).
 
 ## Citation
 

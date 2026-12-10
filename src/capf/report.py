@@ -37,7 +37,7 @@ plt.rcParams.update({
 
 
 def _label(metric: str) -> str:
-    return {"ARTEFACT_AP": "false-call AP", "PR_AUC": "PR-AUC", "ROC_AUC": "ROC-AUC"}.get(
+    return {"FALSE_CALL_AP": "false-call AP", "PR_AUC": "PR-AUC", "ROC_AUC": "ROC-AUC"}.get(
         metric, metric.replace("_", "-"))
 
 
@@ -92,7 +92,7 @@ def feature_availability(sources: pd.DataFrame, out: Path) -> None:
     _save(fig, avail.reset_index(), out, "fig_feature_availability")
 
 
-def ablation(boot: pd.DataFrame, out: Path, metric: str = "ARTEFACT_AP", model: str = "LGB") -> None:
+def ablation(boot: pd.DataFrame, out: Path, metric: str = "FALSE_CALL_AP", model: str = "LGB") -> None:
     """Feature-set ablation for one model: estimate and 95% block-bootstrap
     CI per feature set (rows) and caller (colours)."""
     d = boot[(boot["METRIC"] == metric) & boot["MODEL_B"].isna()].copy()
@@ -133,10 +133,10 @@ def vartype(metrics: pd.DataFrame, out: Path, model: str = "LGB",
         for k, fs in enumerate(sets):
             color, marker = styles[fs]
             s = m[(m["LEVEL"] == level) & (m["FEATURE_SET"] == fs)].set_index("CALLER").reindex(callers)
-            ax.plot(s["ARTEFACT_AP"], np.arange(len(callers)) + offsets[k], marker, color=color, ms=6, label=fs)
+            ax.plot(s["FALSE_CALL_AP"], np.arange(len(callers)) + offsets[k], marker, color=color, ms=6, label=fs)
         ax.set_title(level, loc="left", color=INK)
         ax.set_yticks(range(len(callers)), callers)
-        ax.set_xlabel(_label("ARTEFACT_AP"))
+        ax.set_xlabel(_label("FALSE_CALL_AP"))
         ax.set_xlim(0, 1)
     axes[0].invert_yaxis()
     axes[-1].legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
@@ -168,7 +168,7 @@ def tranches(metrics: pd.DataFrame, out: Path, feature_set: str = "agnostic") ->
 
 
 def transfer(metrics: pd.DataFrame, out: Path, model: str = "LGB", feature_set: str = "agnostic",
-             value: str = "ARTEFACT_AP") -> None:
+             value: str = "FALSE_CALL_AP") -> None:
     d = metrics[(metrics["VARTYPE"] == "ALL") & (metrics["MODEL"] == model)
                 & (metrics["FEATURE_SET"] == feature_set)]
     d = d[d["TARGET_SENSITIVITY"] == d["TARGET_SENSITIVITY"].min()]
@@ -186,7 +186,7 @@ def transfer(metrics: pd.DataFrame, out: Path, model: str = "LGB", feature_set: 
     _save(fig, mat.reset_index(), out, f"fig_transfer_{model}_{feature_set}")
 
 
-def external(metrics: pd.DataFrame, out: Path, value: str = "ARTEFACT_AP") -> None:
+def external(metrics: pd.DataFrame, out: Path, value: str = "FALSE_CALL_AP") -> None:
     d = metrics[metrics["VARTYPE"] == "ALL"]
     d = d[d["TARGET_SENSITIVITY"] == d["TARGET_SENSITIVITY"].min()]
     callers = sorted(d["TEST_ON"].unique())
@@ -216,23 +216,23 @@ def make_all(out: Path, eval_dir: Optional[Path] = None, transfer_dir: Optional[
         eval_dir = Path(eval_dir)
         boots = []
         for p in sorted((eval_dir / "stats").glob("*.bootstrap.tsv")):
-            b = pd.read_csv(p, sep="\t")
+            b = normalize_legacy(pd.read_csv(p, sep="\t"))
             b["CALLER"] = p.name.split(".")[0]
             boots.append(b)
         if boots:
             ablation(pd.concat(boots, ignore_index=True), out)
-        metrics = pd.read_csv(eval_dir / "metrics.tsv", sep="\t")
+        metrics = normalize_legacy(pd.read_csv(eval_dir / "metrics.tsv", sep="\t"))
         vartype(metrics, out)
         for fs in ("agnostic", "agnostic_vcf"):
             if fs in set(metrics["FEATURE_SET"]):
                 tranches(metrics, out, fs)
     if transfer_dir:
-        t = pd.read_csv(Path(transfer_dir) / "transfer_metrics.tsv", sep="\t")
+        t = normalize_legacy(pd.read_csv(Path(transfer_dir) / "transfer_metrics.tsv", sep="\t"))
         for fs in t["FEATURE_SET"].unique():
             for model in [m for m in ("LGB",) if m in set(t["MODEL"])]:
                 transfer(t, out, model, fs)
     if external_dir:
-        external(pd.read_csv(Path(external_dir) / "external_metrics.tsv", sep="\t"), out)
+        external(normalize_legacy(pd.read_csv(Path(external_dir) / "external_metrics.tsv", sep="\t")), out)
 
 
 def simulation(summary: pd.DataFrame, out: Path, model: str = "LGB") -> None:
@@ -245,7 +245,7 @@ def simulation(summary: pd.DataFrame, out: Path, model: str = "LGB") -> None:
     avails = [a for a in ["full", "partial"] if a in set(d["AVAILABILITY"])]
     sets = [s for s in ["raw", "evidence", "rank", "oracle"] if s in set(d["FEATURE_SET"])]
     styles = _style(sets, sets)
-    for metric, label in (("ARTEFACT_AP", "false-call AP (target)"),
+    for metric, label in (("FALSE_CALL_AP", "false-call AP (target)"),
                           ("FILTER_RECALL", "achieved sensitivity (target 0.99)")):
         fig, axes = plt.subplots(len(avails), len(fracs), figsize=(3.0 * len(fracs), 2.4 * len(avails) + 0.6),
                                  sharex=True, sharey=True, squeeze=False)
