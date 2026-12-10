@@ -1,0 +1,7 @@
+# Variant quality score tranches file
+# Version number 5
+targetTruthSensitivity,numKnown,numNovel,knownTiTv,novelTiTv,minVQSLod,filterName,model,accessibleTruthSites,callsAtTruthSites,truthSensitivity
+90.00,0,416822,0.0000,0.0000,3.9160,VQSRTrancheINDEL0.00to90.00,INDEL,358923,323030,0.9000
+99.00,0,739723,0.0000,0.0000,-0.9715,VQSRTrancheINDEL90.00to99.00,INDEL,358923,355333,0.9900
+99.90,0,759883,0.0000,0.0000,-1.8516,VQSRTrancheINDEL99.00to99.90,INDEL,358923,358564,0.9990
+100.00,0,800026,0.0000,0.0000,-39372.8897,VQSRTrancheINDEL99.90to100.00,INDEL,358923,358923,1.0000

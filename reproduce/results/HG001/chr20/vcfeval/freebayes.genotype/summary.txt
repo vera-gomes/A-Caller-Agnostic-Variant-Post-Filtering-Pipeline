@@ -1,0 +1,3 @@
+Threshold  True-pos-baseline  True-pos-call  False-pos  False-neg  Precision  Sensitivity  F-measure
+----------------------------------------------------------------------------------------------------
+     None              78161          77092       2648        988     0.9668       0.9875     0.9770

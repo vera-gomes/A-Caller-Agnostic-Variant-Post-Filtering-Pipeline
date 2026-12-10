@@ -1,7 +1,7 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
-results/
+/results/
 demo_data/
 *.bam
 *.bai
@@ -9,3 +9,4 @@ demo_data/
 *.crai
 *.sdf/
 config/samples.tsv
+lightning_logs/

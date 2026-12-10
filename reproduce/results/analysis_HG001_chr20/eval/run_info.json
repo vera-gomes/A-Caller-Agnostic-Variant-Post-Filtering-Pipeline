@@ -1,0 +1,72 @@
+{
+  "capf_version": "2.0.0.dev0",
+  "config": {
+    "random_state": 42,
+    "models": {
+      "mixture": {
+        "n_components": 5,
+        "max_iter": 500,
+        "bgm_max_iter": 1000,
+        "weight_concentration_prior": 0.01
+      },
+      "LR": {
+        "max_iter": 2000
+      },
+      "RF": {
+        "n_estimators": 300,
+        "max_depth": null,
+        "min_samples_leaf": 5
+      },
+      "LGB": {
+        "n_estimators": 300,
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "min_child_samples": 20
+      },
+      "LGB_tuned": {
+        "n_iter": 20
+      }
+    },
+    "evaluation": {
+      "split": "group_kfold",
+      "n_splits": 5,
+      "block_bp": 5000000,
+      "test_chroms": [
+        "20"
+      ],
+      "inner_splits": 3,
+      "threshold_source": "inner_cv",
+      "sensitivities": [
+        0.9,
+        0.99,
+        0.999
+      ],
+      "audit_sensitivity": 0.99,
+      "feature_sets": [
+        "native",
+        "harmonized",
+        "bam",
+        "context",
+        "agnostic_vcf",
+        "agnostic"
+      ],
+      "n_boot": 1000,
+      "bootstrap_block_bp": 1000000,
+      "seed": 123
+    }
+  },
+  "tables": [
+    "results/HG001/chr20/tables/gatk.tsv.gz",
+    "results/HG001/chr20/tables/freebayes.tsv.gz",
+    "results/HG001/chr20/tables/bcftools.tsv.gz",
+    "results/HG001/chr20/tables/octopus.tsv.gz"
+  ],
+  "feature_sets": [
+    "native",
+    "harmonized",
+    "bam",
+    "context",
+    "agnostic_vcf",
+    "agnostic"
+  ]
+}

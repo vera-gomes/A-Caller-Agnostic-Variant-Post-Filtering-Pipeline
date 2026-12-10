@@ -1,0 +1,41 @@
+{
+  "capf_version": "2.0.0.dev0",
+  "config": {
+    "seed": 2026,
+    "n": 10000,
+    "replicates": 100,
+    "gamma": 1.0,
+    "false_fraction_source": 0.02,
+    "sensitivity": 0.99,
+    "models": {
+      "enabled": [
+        "LR",
+        "LGB"
+      ],
+      "LGB": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "min_child_samples": 20
+      }
+    },
+    "grid": {
+      "calibration": [
+        "none",
+        "scale",
+        "power",
+        "log",
+        "noisy"
+      ],
+      "false_fraction_target": [
+        0.02,
+        0.05,
+        0.1
+      ],
+      "availability": [
+        "full",
+        "partial"
+      ]
+    }
+  }
+}

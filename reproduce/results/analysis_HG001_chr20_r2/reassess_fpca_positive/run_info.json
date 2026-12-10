@@ -1,0 +1,9 @@
+{
+  "capf_version": "2.0.0.dev0",
+  "eval": "results/analysis_HG001_chr20_r2/eval",
+  "regions": null,
+  "fp_ca": "positive",
+  "tables": [
+    "results/HG001/chr20/tables/*.tsv.gz"
+  ]
+}

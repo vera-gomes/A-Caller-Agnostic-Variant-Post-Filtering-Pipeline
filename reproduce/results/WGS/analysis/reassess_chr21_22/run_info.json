@@ -1,0 +1,12 @@
+{
+  "capf_version": "2.0.0.dev0",
+  "eval": "results/WGS/analysis/eval",
+  "regions": [
+    "21",
+    "22"
+  ],
+  "fp_ca": "negative",
+  "tables": [
+    "results/WGS/tables/*.chr2[12].tsv.gz"
+  ]
+}
